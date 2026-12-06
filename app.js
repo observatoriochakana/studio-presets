@@ -107,10 +107,22 @@ function editarPreset(id, cat, ctx) {
 }
 
 function agregarMaquina() {
-  const nombre = prompt("Nombre de la máquina:");
-  if (!nombre) return;
-  const tipo = prompt("Escribe: Multiefectos, Compresor, Ecualizador o Consola", "Multiefectos");
-  maquinas.push({ id: Date.now(), nombre, tipo });
+  const nombre = prompt("Nombre y modelo de la máquina (ej. dbx 266xs, Lexicon MX400, Behringer FBQ3102):");
+  if (!nombre || !nombre.trim()) return;
+  
+  const n = nombre.toLowerCase();
+  let tipo = "";
+  if (n.includes("eq") || n.includes("graph") || n.includes("band") || n.includes("fbq")) tipo = "Ecualizador";
+  else if (n.includes("comp") || n.includes("dbx") || n.includes("266") || n.includes("166") || n.includes("limit") || n.includes("gate")) tipo = "Compresor";
+  else if (n.includes("fx") || n.includes("verb") || n.includes("delay") || n.includes("lexicon") || n.includes("tc ") || n.includes("midiverb")) tipo = "Multiefectos";
+  else if (n.includes("mix") || n.includes("consol") || n.includes("allen") || n.includes("mackie") || n.includes("soundcraft") || n.includes("x32")) tipo = "Consola";
+  else {
+    const op = prompt("Elige el tipo (escribe solo el número):\n1 = Multiefectos\n2 = Compresor\n3 = Ecualizador\n4 = Consola", "1");
+    const mapa = { "1": "Multiefectos", "2": "Compresor", "3": "Ecualizador", "4": "Consola" };
+    tipo = mapa[op] || "Multiefectos";
+  }
+
+  maquinas.push({ id: Date.now(), nombre: nombre.trim(), tipo });
   renderizar();
 }
 
@@ -118,8 +130,6 @@ function quitarMaquina(id) {
   maquinas = maquinas.filter(m => m.id !== id);
   renderizar();
 }
-
-iniciarFiltros();
 
 let micros = JSON.parse(localStorage.getItem("misMicros")) || [
   { id: 101, cat: "Condensador (Estudio)", nombre: "Behringer B1 Cardioide", usos: "Voz Principal, Coros, Guitarra Acústica, Vientos", opciones: "+48V Phantom | Pad -10dB | Low-Cut 100Hz" },
@@ -171,6 +181,7 @@ function obtenerAjusteMic(m, ctx) {
 
 function renderizarMicros() {
   localStorage.setItem("misMicros", JSON.stringify(micros));
+  const cat = document.getElementById("filtroCat")?.value || "Voces";
   const ctx = document.getElementById("filtroCtx")?.value || "Voz Masculina";
   const grupos = ["Condensador (Estudio)", "Dinámico (Concierto)"];
   
@@ -178,28 +189,61 @@ function renderizarMicros() {
     const lista = micros.filter(m => m.cat === g);
     return `
       <h3 style="color:#a1a1aa; font-size:0.85rem; text-transform:uppercase; letter-spacing:1px; margin:16px 0 8px;">${g}</h3>
-      ${lista.map(m => `
+      ${lista.map(m => {
+        const clave = `mic_${m.id}_${cat}_${ctx}`;
+        const texto = presetsGuardados[clave] || obtenerAjusteMic(m, ctx);
+        const colorTexto = presetsGuardados[clave] ? "#fbbf24" : "#34d399";
+        return `
         <div class="card" style="padding:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong style="color:#f4f4f5; font-size:0.95rem;">${m.nombre}</strong>
-            <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
+            <div>
+              <button onclick="editarMic(${m.id}, '${cat}', '${ctx}')" style="background:none; border:none; color:#fbbf24; cursor:pointer; font-size:0.8rem; margin-right:8px;">✏️ Editar</button>
+              <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
+            </div>
           </div>
           <div style="font-size:0.8rem; color:#a1a1aa; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
-          <div style="font-size:0.78rem; color:#34d399; background:#09090b; border:1px solid #27272a; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
-            ${obtenerAjusteMic(m, ctx)}
+          <div style="font-size:0.78rem; color:${colorTexto}; background:#09090b; border:1px solid #27272a; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
+            ${texto}
           </div>
-        </div>
-      `).join("")}`;
+        </div>`;
+      }).join("")}`;
   }).join("");
 }
 
+function editarMic(id, cat, ctx) {
+  const clave = `mic_${id}_${cat}_${ctx}`;
+  const nuevo = prompt(`Nota o ajuste para este micrófono en ${cat} - ${ctx}:\n(Déjalo vacío para volver al automático)`, presetsGuardados[clave] || "");
+  if (nuevo === null) return;
+  if (nuevo.trim() === "") delete presetsGuardados[clave];
+  else presetsGuardados[clave] = nuevo.trim();
+  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
+  renderizarMicros();
+}
+
 function agregarMic() {
-  const nombre = prompt("Modelo del micrófono:");
-  if (!nombre) return;
-  const esCond = confirm("¿Es de Condensador para Estudio?\n(Aceptar = Condensador Estudio | Cancelar = Dinámico Concierto)");
-  const usos = prompt("¿Para qué sirve? (ej. Voz, Guitarra, Percusión):", "Voz, Instrumentos");
-  const opciones = prompt("Opciones / Switches (ej. +48V | Pad -10dB | Low-Cut):", esCond ? "+48V Phantom | Pad -10dB" : "Cardioide");
-  micros.push({ id: Date.now(), cat: esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)", nombre, usos, opciones });
+  const nombre = prompt("Modelo del micrófono (ej. Shure SM58, Rode NT1, Audio-Technica AT2020):");
+  if (!nombre || !nombre.trim()) return;
+
+  const n = nombre.toLowerCase();
+  const marcasCond = ["condensador", "at20", "nt1", "nt2", "u87", "c414", "c214", "b1", "b2", "c1", "c2", "c3", "p120", "p220", "p420", "mxl", "se2200", "rode", "neumann", "ambiental", "overhead"];
+  const esCond = marcasCond.some(palabra => n.includes(palabra)) || confirm("¿Es de Condensador para Estudio?\n(Aceptar = Condensador Estudio | Cancelar = Dinámico Concierto)");
+
+  const esBombo = n.includes("bombo") || n.includes("beta 52") || n.includes("d112") || n.includes("e602") || n.includes("pra218");
+  const esInalambrico = n.includes("inalambrico") || n.includes("inalámbrico") || n.includes("ew") || n.includes("cintillo") || n.includes("slx") || n.includes("ulx");
+
+  const cat = esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)";
+  const usos = esBombo ? "Bombo, Cajón Peruano, Percusión Grave"
+    : esInalambrico ? "Voz Principal Móvil, Teatro, Danza, Vientos"
+    : esCond ? "Voz Principal, Coros, Cuerdas Acústicas, Vientos"
+    : "Voz en Vivo, Amplificadores, Percusión";
+
+  const opciones = esBombo ? "Supercardioide | Realce Sub-Graves"
+    : esInalambrico ? "UHF | Ajuste Sensibilidad AF | Squelch"
+    : esCond ? "+48V Phantom | Pad -10dB | Low-Cut 100Hz"
+    : "Cardioide | Alta resistencia al acople";
+
+  micros.push({ id: Date.now(), cat, nombre: nombre.trim(), usos, opciones });
   renderizarMicros();
 }
 
@@ -209,6 +253,8 @@ function quitarMic(id) {
 }
 
 renderizarMicros();
+
+iniciarFiltros();
 
 function exportarRespaldo() {
   const datos = JSON.stringify({ maquinas, presetsGuardados, micros }, null, 2);
