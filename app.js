@@ -55,6 +55,17 @@ function crearGrafico(tipo, ctx) {
     </div>`;
 }
 
+function iniciarFiltros() {
+  document.getElementById("filtroCat").innerHTML = CATEGORIAS.map(c => `<option value="${c}">${c}</option>`).join("");
+  actualizarContextos();
+}
+
+function actualizarContextos() {
+  const cat = document.getElementById("filtroCat").value;
+  const lista = cat === "Voces" ? VOCES : INSTRUMENTOS;
+  document.getElementById("filtroCtx").innerHTML = lista.map(i => `<option value="${i}">${i}</option>`).join("");
+  renderizar();
+}
 
 function renderizar() {
   const cat = document.getElementById("filtroCat").value;
@@ -159,3 +170,32 @@ function quitarMic(id) {
 }
 
 renderizarMicros();
+
+function exportarRespaldo() {
+  const datos = JSON.stringify({ maquinas, presetsGuardados, micros }, null, 2);
+  const blob = new Blob([datos], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `studiorack-respaldo-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importarRespaldo(evento) {
+  const archivo = evento.target.files[0];
+  if (!archivo) return;
+  const lector = new FileReader();
+  lector.onload = (e) => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (d.maquinas) maquinas = d.maquinas;
+      if (d.presetsGuardados) presetsGuardados = d.presetsGuardados;
+      if (d.micros) micros = d.micros;
+      renderizar();
+      renderizarMicros();
+      alert("✅ Respaldo completo restaurado");
+    } catch {
+      alert("❌ Archivo no válido");
+    }
+  };
+  lector.readAsText(archivo);
+}
