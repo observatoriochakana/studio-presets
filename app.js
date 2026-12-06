@@ -198,10 +198,23 @@ function renderizar() {
     </div>`;
 
   const otrasMaquinas = maquinas.filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz").sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const pistasConComp = pistasMesa.filter(p => p.insert).sort((a, b) => a.ch - b.ch);
+
   const htmlOtras = otrasMaquinas.map(m => {
     const clave = `${m.id}_${cat}_${ctx}`;
     const texto = presetsGuardados[clave] || obtenerPresetAuto(m.tipo, ctx);
     const colorLed = presetsGuardados[clave] ? "#fbbf24" : "#10b981";
+
+    const bloqueComp = m.tipo === "Compresor" ? `
+      <div style="margin-top:8px;border-top:1px solid #5c280b;padding-top:6px;">
+        <div style="font-size:0.75rem;color:#fcd34d;margin-bottom:4px;">🎚️ Pistas conectadas por Insert (${pistasConComp.length}):</div>
+        ${pistasConComp.length ? pistasConComp.map((p, i) => `
+          <div style="background:#0c0603;border:1px solid #451a03;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:0.75rem;">
+            <strong style="color:#22d3ee;">IN ${i + 1} ← CH ${String(p.ch).padStart(2, '0')} (${p.ctx})</strong>
+            <div style="color:#34d399;font-family:monospace;">${obtenerPresetAuto("Compresor", p.ctx)}</div>
+          </div>`).join("") : '<div style="font-size:0.74rem;color:#a1a1aa;font-style:italic;">Ninguna pista tiene Insert activado en la Consola.</div>'}
+      </div>` : "";
+
     return `
       <div class="card">
         <div class="card-top">
@@ -216,6 +229,7 @@ function renderizar() {
         </div>
         <div class="preset-box">${texto}</div>
         ${crearGrafico(m.tipo, ctx)}
+        ${bloqueComp}
       </div>`;
   }).join("");
 
@@ -227,11 +241,18 @@ function abrirFormPista(idx) {
   editandoPistaIdx = idx;
   const mesa = maquinas.find(m => m.id === equipoMesaId) || { nombre: "ZED-24" };
   const maxCh = obtenerMaxCanales(mesa.nombre);
-  const ocupados = pistasMesa.filter((_, i) => i !== idx).map(p => p.ch);
+  const otrasPistas = pistasMesa.filter((_, i) => i !== idx);
+  const ocupados = otrasPistas.map(p => p.ch);
 
   let canalesLibres = [];
   for (let c = 1; c <= maxCh; c++) if (!ocupados.includes(c)) canalesLibres.push(c);
   if (canalesLibres.length === 0) return alert("Todos los canales de este equipo están ocupados.");
+
+  const micsDisponibles = micros.filter(m => {
+    const vecesUsado = otrasPistas.filter(p => p.mic === m.nombre).length;
+    const stock = m.nombre.includes("x3") ? 3 : m.nombre.includes("x2") ? 2 : 1;
+    return vecesUsado < stock;
+  });
 
   const actual = idx !== null ? pistasMesa[idx] : { ch: canalesLibres[0], cat: "Voces", ctx: "Voz Masculina", mic: "Línea / DI", insert: false };
   const panel = document.getElementById("formPistaMesa");
@@ -246,7 +267,7 @@ function abrirFormPista(idx) {
       <select id="pCtx" onchange="actualizarPreviewInsert()"></select>
       <select id="pMic">
         <option value="Línea / DI" ${actual.mic === 'Línea / DI' ? 'selected' : ''}>Línea / DI (TRS)</option>
-        ${micros.map(m => `<option value="${m.nombre}" ${actual.mic === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("")}
+        ${micsDisponibles.map(m => `<option value="${m.nombre}" ${actual.mic === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("")}
       </select>
     </div>
     <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#fcd34d;margin-bottom:6px;cursor:pointer;">
