@@ -214,12 +214,21 @@ function renderizarMicros() {
   }).join("");
 }
 
+function editarMic(id, cat, ctx) {
+  const clave = `mic_${id}_${cat}_${ctx}`;
+  const nuevo = prompt(`Nota o ajuste para este micrófono en ${cat} - ${ctx}:\n(Déjalo vacío para volver al automático)`, presetsGuardados[clave] || "");
+  if (nuevo === null) return;
+  if (nuevo.trim() === "") delete presetsGuardados[clave];
+  else presetsGuardados[clave] = nuevo.trim();
+  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
+  renderizarMicros();
+}
+
 function agregarMic() {
   const nombre = prompt("Modelo del micrófono o Kit (ej. Shure SM58, Samson DK707):");
   if (!nombre || !nombre.trim()) return;
   const n = nombre.toLowerCase();
 
-  // Si es el Kit Samson DK707 o un kit de batería, genera todas sus fichas por separado
   if (n.includes("dk707") || n.includes("kit")) {
     const base = Date.now();
     micros.push(
@@ -249,42 +258,6 @@ function agregarMic() {
     usos: esBombo ? "Bombo, Cajón Peruano, Percusión Grave" : esInalambrico ? "Voz Principal Móvil, Teatro, Danza, Vientos" : esCond ? "Voz Principal, Coros, Cuerdas Acústicas, Vientos" : "Voz en Vivo, Amplificadores, Percusión",
     opciones: esBombo ? "Supercardioide | Realce Sub-Graves" : esInalambrico ? "UHF | Ajuste Sensibilidad AF | Squelch" : esCond ? "+48V Phantom | Pad -10dB | Low-Cut 100Hz" : "Cardioide | Alta resistencia al acople"
   });
-  renderizarMicros();
-}
-
-function editarMic(id, cat, ctx) {
-  const clave = `mic_${id}_${cat}_${ctx}`;
-  const nuevo = prompt(`Nota o ajuste para este micrófono en ${cat} - ${ctx}:\n(Déjalo vacío para volver al automático)`, presetsGuardados[clave] || "");
-  if (nuevo === null) return;
-  if (nuevo.trim() === "") delete presetsGuardados[clave];
-  else presetsGuardados[clave] = nuevo.trim();
-  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
-  renderizarMicros();
-}
-
-function agregarMic() {
-  const nombre = prompt("Modelo del micrófono (ej. Shure SM58, Rode NT1, Audio-Technica AT2020):");
-  if (!nombre || !nombre.trim()) return;
-
-  const n = nombre.toLowerCase();
-  const marcasCond = ["condensador", "at20", "nt1", "nt2", "u87", "c414", "c214", "b1", "b2", "c1", "c2", "c3", "p120", "p220", "p420", "mxl", "se2200", "rode", "neumann", "ambiental", "overhead"];
-  const esCond = marcasCond.some(palabra => n.includes(palabra)) || confirm("¿Es de Condensador para Estudio?\n(Aceptar = Condensador Estudio | Cancelar = Dinámico Concierto)");
-
-  const esBombo = n.includes("bombo") || n.includes("beta 52") || n.includes("d112") || n.includes("e602") || n.includes("pra218");
-  const esInalambrico = n.includes("inalambrico") || n.includes("inalámbrico") || n.includes("ew") || n.includes("cintillo") || n.includes("slx") || n.includes("ulx");
-
-  const cat = esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)";
-  const usos = esBombo ? "Bombo, Cajón Peruano, Percusión Grave"
-    : esInalambrico ? "Voz Principal Móvil, Teatro, Danza, Vientos"
-    : esCond ? "Voz Principal, Coros, Cuerdas Acústicas, Vientos"
-    : "Voz en Vivo, Amplificadores, Percusión";
-
-  const opciones = esBombo ? "Supercardioide | Realce Sub-Graves"
-    : esInalambrico ? "UHF | Ajuste Sensibilidad AF | Squelch"
-    : esCond ? "+48V Phantom | Pad -10dB | Low-Cut 100Hz"
-    : "Cardioide | Alta resistencia al acople";
-
-  micros.push({ id: Date.now(), cat, nombre: nombre.trim(), usos, opciones });
   renderizarMicros();
 }
 
