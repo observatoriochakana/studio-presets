@@ -158,7 +158,7 @@ function agregarMic() {
       { id: base + 1, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q71 (Bombo)`, usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves" },
       { id: base + 2, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q72 (Caja)`, usos: "Caja / Redoblante, Percusión Aguda", opciones: "Supercardioide | Alta presión sonora" },
       { id: base + 3, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q73 (Toms x3)`, usos: "Toms, Congas, Bongós, Percusión Étnica", opciones: "Supercardioide | Pinzas de aro" },
-      { id: base + 4, cat: "Condensador (Estudio)", nombre: `${nombre.trim()} - C02 (Overheads x2)`, usos: "Platos, Ambiente Batería, Cuerdas Pulsadas, Flautas", opciones: "+48V Phantom | Par Estéreo" }
+      { id: base + 4, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - C02 (Overheads x2)`, usos: "Platos, Ambiente Batería, Cuerdas Pulsadas, Flautas", opciones: "+48V Phantom | Par Estéreo (En vivo)" }
     );
     renderizarMicros();
     return;
@@ -202,6 +202,9 @@ function obtenerAjusteMic(m, ctx) {
       : ctx.includes("Aguda") || ctx.includes("Infantil") ? "✅ ACTIVAR: +48V | Pad OFF | Bass-Cut 300Hz ON"
       : "✅ ACTIVAR: +48V | Pad OFF | Bass-Cut OFF";
   }
+    if (m.nombre.includes("C02")) {
+    return "✅ ACTIVAR: +48V Phantom ON | Par Estéreo (40-50cm)";
+  }
   if (m.opciones.includes("+48V")) {
     return "✅ ACTIVAR: +48V Phantom ON | Distancia: " + (esFuerte ? "30-40 cm" : "15-20 cm");
   }
@@ -209,10 +212,12 @@ function obtenerAjusteMic(m, ctx) {
     return esFuerte ? "⚙️ AJUSTE: Sensibilidad -24dB / -30dB (Evitar saturación)"
       : "⚙️ AJUSTE: Sensibilidad -12dB / -18dB | Squelch Medio";
   }
-  if (m.nombre.includes("PRA218B") || m.nombre.includes("DK707")) {
-    return ctx.includes("Grave") || ctx.includes("Drone")
-      ? "✅ USAR: Cápsula Bombo (5cm del parche/boca, ángulo 45°)"
-      : "✅ USAR: Cápsulas Toms/Caja (2 dedos sobre el aro, apuntando al centro)";
+
+  if (m.nombre.includes("PRA218B") || m.nombre.includes("Q71")) {
+    return "✅ USAR: Cápsula Bombo (5cm del parche, ángulo 45°)";
+  }
+  if (m.nombre.includes("Q72") || m.nombre.includes("Q73")) {
+    return "✅ USAR: Cápsulas Toms/Caja (2 dedos sobre el aro)";
   }
   return `⚙️ CONFIG: ${m.opciones} | ${esFuerte ? "Alejar 25cm" : "Cercano 10-15cm"}`;
 }
