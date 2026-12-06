@@ -128,13 +128,60 @@ function actualizarContextos() {
   renderizar();
 }
 
+let equipoMesaId = parseInt(localStorage.getItem("equipoMesaId")) || 4;
+let pistasMesa = JSON.parse(localStorage.getItem("pistasMesa")) || [];
+
+function seleccionarMesa(id) {
+  equipoMesaId = parseInt(id);
+  localStorage.setItem("equipoMesaId", equipoMesaId);
+  renderizar();
+}
+
 function renderizar() {
   const cat = document.getElementById("filtroCat").value;
   const ctx = document.getElementById("filtroCtx").value;
   localStorage.setItem("misMaquinas", JSON.stringify(maquinas));
+  localStorage.setItem("pistasMesa", JSON.stringify(pistasMesa));
 
-  const maquinasOrdenadas = [...maquinas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  document.getElementById("listaMaquinas").innerHTML = maquinasOrdenadas.map(m => {
+  const mesas = maquinas.filter(m => m.tipo === "Consola" || m.tipo === "Interfaz");
+  if (mesas.length && !mesas.some(m => m.id === equipoMesaId)) equipoMesaId = mesas[0].id;
+  const mesaActiva = mesas.find(m => m.id === equipoMesaId) || { id: 4, nombre: "Allen & Heath ZED-24", tipo: "Consola" };
+
+  const otrasMaquinas = maquinas
+    .filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz")
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+  const filasPistas = pistasMesa.sort((a, b) => a.ch - b.ch).map((p, idx) => `
+    <div style="background:#0c0603;border:1px solid #5c280b;border-radius:6px;padding:8px 10px;margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:0.84rem;">
+        <strong style="color:#22d3ee;">CH ${String(p.ch).padStart(2, '0')}</strong> • <b style="color:#fef3c7;">${p.fuente}</b>
+        <div style="font-size:0.75rem;color:#34d399;font-family:monospace;margin-top:2px;">
+          🎙️ ${p.mic} • 🔌 ${p.conector} ${p.phantom ? '| ⚡+48V' : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button onclick="editarPistaMesa(${idx})" style="background:none;border:none;color:#fbbf24;cursor:pointer;font-size:0.82rem;">✏️</button>
+        <button onclick="quitarPistaMesa(${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.82rem;">✖</button>
+      </div>
+    </div>`).join("");
+
+  const tarjetaMesa = `
+    <div class="card">
+      <div class="card-top" style="flex-wrap:wrap;gap:8px;">
+        <div style="flex:1;min-width:200px;">
+          <span class="tipo">${mesaActiva.tipo} Activa</span>
+          <select onchange="seleccionarMesa(this.value)" style="margin-top:4px;font-weight:bold;padding:6px;">
+            ${mesas.map(m => `<option value="${m.id}" ${m.id === mesaActiva.id ? 'selected' : ''}>${m.nombre}</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn-add" onclick="agregarPistaMesa()">+ Pista</button>
+      </div>
+      <div class="preset-box" style="margin-bottom:8px;">${obtenerPresetAuto(mesaActiva.tipo, ctx)}</div>
+      <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:4px;">🎛️ Pistas ocupadas (${pistasMesa.length}):</div>
+      ${filasPistas || '<div style="font-size:0.78rem;color:#a1a1aa;font-style:italic;">Sin pistas asignadas. Pulsa "+ Pista" para agregar.</div>'}
+    </div>`;
+
+  const htmlOtras = otrasMaquinas.map(m => {
     const clave = `${m.id}_${cat}_${ctx}`;
     const texto = presetsGuardados[clave] || obtenerPresetAuto(m.tipo, ctx);
     const colorLed = presetsGuardados[clave] ? "#fbbf24" : "#10b981";
@@ -154,41 +201,44 @@ function renderizar() {
         ${crearGrafico(m.tipo, ctx)}
       </div>`;
   }).join("");
-    renderizarMicros();
+
+  document.getElementById("listaMaquinas").innerHTML = tarjetaMesa + htmlOtras;
+  renderizarMicros();
 }
 
-function editarPreset(id, cat, ctx) {
-  const clave = `${id}_${cat}_${ctx}`;
-  const nuevo = prompt(`Preset para ${cat} - ${ctx}:\n(Vacío = automático)`, presetsGuardados[clave] || "");
-  if (nuevo === null) return;
-  if (nuevo.trim() === "") delete presetsGuardados[clave];
-  else presetsGuardados[clave] = nuevo.trim();
-  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
+function pedirDatosPista(pistaActual = null) {
+  const ch = parseInt(prompt("Número de pista / canal:", pistaActual ? pistaActual.ch : pistasMesa.length + 1));
+  if (!ch || ch < 1) return null;
+
+  const fuente = prompt("Instrumento o Voz (ej. Voz, Quena, Bombo):", pistaActual ? pistaActual.fuente : "");
+  if (!fuente) return null;
+
+  const listaMics = micros.map((m, i) => `${i + 1} = ${m.nombre}`).join("\n");
+  const idx = parseInt(prompt(`Elige micrófono o 0 para Línea/DI:\n0 = Línea / DI\n${listaMics}`, "1"));
+  const elegido = idx > 0 && micros[idx - 1] ? micros[idx - 1] : { nombre: "Línea / DI", opciones: "" };
+
+  const usaInsert = confirm("¿Conectar compresor en INSERT en este canal?\n(Aceptar = Sí [Cable Y-Insert] | Cancelar = No)");
+  const conector = idx === 0 ? "LINE (TRS 1/4\")" : usaInsert ? "MIC (XLR) + INSERT (Cable Y)" : "MIC (XLR)";
+
+  return { ch, fuente, mic: elegido.nombre, conector, phantom: elegido.opciones.includes("+48V") };
+}
+
+function agregarPistaMesa() {
+  const nueva = pedirDatosPista();
+  if (!nueva) return;
+  pistasMesa.push(nueva);
   renderizar();
 }
 
-function agregarMaquina() {
-  const nombre = prompt("Nombre y modelo de la máquina (ej. dbx 266xs, Lexicon MX400, Behringer FBQ3102):");
-  if (!nombre || !nombre.trim()) return;
-  
-  const n = nombre.toLowerCase();
-  let tipo = "";
-  if (n.includes("eq") || n.includes("graph") || n.includes("band") || n.includes("fbq")) tipo = "Ecualizador";
-  else if (n.includes("comp") || n.includes("dbx") || n.includes("266") || n.includes("166") || n.includes("limit") || n.includes("gate")) tipo = "Compresor";
-  else if (n.includes("fx") || n.includes("verb") || n.includes("delay") || n.includes("lexicon") || n.includes("tc ") || n.includes("midiverb")) tipo = "Multiefectos";
-  else if (n.includes("mix") || n.includes("consol") || n.includes("allen") || n.includes("mackie") || n.includes("soundcraft") || n.includes("x32")) tipo = "Consola";
-  else {
-    const op = prompt("Elige el tipo (escribe solo el número):\n1 = Multiefectos\n2 = Compresor\n3 = Ecualizador\n4 = Consola", "1");
-    const mapa = { "1": "Multiefectos", "2": "Compresor", "3": "Ecualizador", "4": "Consola" };
-    tipo = mapa[op] || "Multiefectos";
-  }
-
-  maquinas.push({ id: Date.now(), nombre: nombre.trim(), tipo });
+function editarPistaMesa(idx) {
+  const editada = pedirDatosPista(pistasMesa[idx]);
+  if (!editada) return;
+  pistasMesa[idx] = editada;
   renderizar();
 }
 
-function quitarMaquina(id) {
-  maquinas = maquinas.filter(m => m.id !== id);
+function quitarPistaMesa(idx) {
+  pistasMesa.splice(idx, 1);
   renderizar();
 }
 
