@@ -10,7 +10,8 @@ function cambiarEntorno(modo) {
 
 const CATEGORIAS = ["Voces", "Étnicos", "Tradicionales"];
 const VOCES = ["Voz Masculina", "Voz Femenina", "Voz Infantil", "Voz Grave", "Voz Aguda"];
-const INSTRUMENTOS = ["Viento / Flauta", "Cuerda Pulsada", "Teclado / Sintetizador", "Percusión Grave", "Percusión Aguda", "Metálico / Armónico", "Drone / Trompa"];
+const INSTRUMENTOS_ETNICOS = ["Viento / Flauta", "Cuerda Pulsada", "Percusión Grave", "Percusión Aguda", "Metálico / Armónico", "Drone / Trompa"];
+const INSTRUMENTOS_TRAD = ["Viento / Flauta", "Cuerda Pulsada", "Teclado / Sintetizador", "Percusión Grave", "Percusión Aguda", "Metálico / Armónico", "Drone / Trompa"];
 
 let maquinas = JSON.parse(localStorage.getItem("misMaquinas")) || [
   { id: 1, nombre: "Behringer Virtualizer 3D FX2000", tipo: "Multiefectos" },
@@ -123,7 +124,7 @@ function iniciarFiltros() {
 
 function actualizarContextos() {
   const cat = document.getElementById("filtroCat").value;
-  const lista = cat === "Voces" ? VOCES : INSTRUMENTOS;
+  const lista = cat === "Voces" ? VOCES : cat === "Étnicos" ? INSTRUMENTOS_ETNICOS : INSTRUMENTOS_TRAD;
   document.getElementById("filtroCtx").innerHTML = lista.map(i => `<option value="${i}">${i}</option>`).join("");
   renderizar();
 }
@@ -138,10 +139,13 @@ function seleccionarMesa(id) {
   renderizar();
 }
 
-function obtenerMaxCanales(nombre) {
-  if (nombre.includes("2x2")) return 2;
-  if (nombre.includes("1820") || nombre.includes("8ch")) return 8;
-  return 24;
+function obtenerCanalesEquipo(m) {
+  const n = m.nombre.toLowerCase();
+  if (n.includes("2x2")) return 2;
+  if (n.includes("1820") || n.includes("8ch")) return 8;
+  if (n.includes("zed") || n.includes("24")) return 24;
+  if (m.tipo === "Compresor") return 4;
+  return 2; // EQ Gráfico Dual 31-Band y Multiefectos Estéreo = 2 canales
 }
 
 function renderizar() {
@@ -153,6 +157,8 @@ function renderizar() {
   const mesas = maquinas.filter(m => m.tipo === "Consola" || m.tipo === "Interfaz");
   if (mesas.length && !mesas.some(m => m.id === equipoMesaId)) equipoMesaId = mesas[0].id;
   const mesaActiva = mesas.find(m => m.id === equipoMesaId) || { id: 4, nombre: "Allen & Heath ZED-24", tipo: "Consola" };
+  const maxMesa = obtenerCanalesEquipo(mesaActiva);
+  const libresMesa = Math.max(0, maxMesa - pistasMesa.length);
 
   const filasPistas = pistasMesa.sort((a, b) => a.ch - b.ch).map((p, idx) => `
     <div style="background:#0c0603;border:1px solid #5c280b;border-radius:6px;padding:8px 10px;margin-top:6px;">
@@ -175,7 +181,7 @@ function renderizar() {
     <div class="card">
       <div class="card-top" style="flex-wrap:wrap;gap:8px;">
         <div style="flex:1;min-width:200px;">
-          <span class="tipo">${mesaActiva.tipo} Activa</span>
+          <span class="tipo">${mesaActiva.tipo} Activa • ${maxMesa} CH Total (${libresMesa} disponibles)</span>
           <select onchange="seleccionarMesa(this.value)" style="margin-top:4px;font-weight:bold;padding:6px;">
             ${mesas.map(m => `<option value="${m.id}" ${m.id === mesaActiva.id ? 'selected' : ''}>${m.nombre}</option>`).join("")}
           </select>
@@ -184,21 +190,24 @@ function renderizar() {
       </div>
       <div id="formPistaMesa" class="hidden" style="background:#140a05;border:1px solid #f59e0b;border-radius:8px;padding:10px;margin-bottom:10px;"></div>
       <div class="preset-box" style="margin-bottom:8px;">${obtenerPresetAuto(mesaActiva.tipo, ctx)}</div>
-      <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:4px;">🎛️ Pistas ocupadas (${pistasMesa.length}/${obtenerMaxCanales(mesaActiva.nombre)}):</div>
+      <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:4px;">🎛️ Pistas ocupadas (${pistasMesa.length}/${maxMesa}):</div>
       ${filasPistas || '<div style="font-size:0.78rem;color:#a1a1aa;font-style:italic;">Sin pistas asignadas. Pulsa "+ Pista" para agregar.</div>'}
     </div>`;
 
   const otrasMaquinas = maquinas.filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz").sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const pistasConComp = pistasMesa.filter(p => p.insert).sort((a, b) => a.ch - b.ch);
+  const pistasConComp = pistasMesa.filter(p => p.insert).sort((a, b) => a.ch - b.ch).slice(0, 4);
 
   const htmlOtras = otrasMaquinas.map(m => {
     const clave = `${m.id}_${cat}_${ctx}`;
     const texto = presetsGuardados[clave] || obtenerPresetAuto(m.tipo, ctx);
     const colorLed = presetsGuardados[clave] ? "#fbbf24" : "#10b981";
+    const totalCh = obtenerCanalesEquipo(m);
+    const usadosCh = m.tipo === "Compresor" ? pistasConComp.length : 0;
+    const libresCh = Math.max(0, totalCh - usadosCh);
 
     const bloqueComp = m.tipo === "Compresor" ? `
       <div style="margin-top:8px;border-top:1px solid #5c280b;padding-top:6px;">
-        <div style="font-size:0.75rem;color:#fcd34d;margin-bottom:4px;">🎚️ Pistas conectadas por Insert (${pistasConComp.length}):</div>
+        <div style="font-size:0.75rem;color:#fcd34d;margin-bottom:4px;">🎚️ Pistas conectadas por Insert (${usadosCh}/${totalCh} ocupados • ${libresCh} libres):</div>
         ${pistasConComp.length ? pistasConComp.map((p, i) => `
           <div style="background:#0c0603;border:1px solid #451a03;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:0.75rem;">
             <strong style="color:#22d3ee;">IN ${i + 1} ← CH ${String(p.ch).padStart(2, '0')} (${p.ctx})</strong>
@@ -211,7 +220,10 @@ function renderizar() {
         <div class="card-top">
           <div style="display:flex;align-items:center">
             <span class="led" style="background:${colorLed}"></span>
-            <div><span class="tipo">${m.tipo}</span><span class="nombre">${m.nombre}</span></div>
+            <div>
+              <span class="tipo">${m.tipo} • ${totalCh} CH Total (${libresCh} disponibles)</span>
+              <span class="nombre">${m.nombre}</span>
+            </div>
           </div>
           <div class="acciones">
             <button style="color:#fbbf24" onclick="editarPreset(${m.id}, '${cat}', '${ctx}')">✏️ Editar</button>
@@ -228,6 +240,7 @@ function renderizar() {
   renderizarMicros();
 }
 
+
 function abrirFormPista(idx) {
   editandoPistaIdx = idx;
   const mesa = maquinas.find(m => m.id === equipoMesaId) || { nombre: "ZED-24" };
@@ -239,15 +252,24 @@ function abrirFormPista(idx) {
   for (let c = 1; c <= maxCh; c++) if (!ocupados.includes(c)) canalesLibres.push(c);
   if (canalesLibres.length === 0) return alert("Todos los canales de este equipo están ocupados.");
 
-  const micsDisponibles = micros.filter(m => {
-    const vecesUsado = otrasPistas.filter(p => p.mic === m.nombre).length;
-    const stock = m.nombre.includes("x3") ? 3 : m.nombre.includes("x2") ? 2 : 1;
-    return vecesUsado < stock;
-  });
+  const grupoMics = entornoActual === "Estudio" ? "Condensador (Estudio)" : "Dinámico (Concierto)";
+  const micsDisponibles = micros
+    .filter(m => m.cat === grupoMics)
+    .filter(m => {
+      const vecesUsado = otrasPistas.filter(p => p.mic === m.nombre).length;
+      const stock = m.nombre.includes("x3") ? 3 : m.nombre.includes("x2") ? 2 : 1;
+      return vecesUsado < stock;
+    })
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
-  const actual = idx !== null ? pistasMesa[idx] : { ch: canalesLibres[0], cat: "Voces", ctx: "Voz Masculina", mic: "Línea / DI", insert: false };
+  const insertsOcupados = otrasPistas.filter(p => p.insert).length;
+  const compLleno = insertsOcupados >= 4;
+
+  const actual = idx !== null ? pistasMesa[idx] : { ch: canalesLibres[0], cat: "Voces", ctx: "Voz Masculina", mic: micsDisponibles[0]?.nombre || "Línea / DI", insert: false };
   const panel = document.getElementById("formPistaMesa");
   panel.classList.remove("hidden");
+
+  window._micsFormCache = micsDisponibles;
 
   panel.innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
@@ -256,13 +278,11 @@ function abrirFormPista(idx) {
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
       <select id="pCtx" onchange="actualizarPreviewInsert()"></select>
-      <select id="pMic">
-        <option value="Línea / DI" ${actual.mic === 'Línea / DI' ? 'selected' : ''}>Línea / DI (TRS)</option>
-        ${micsDisponibles.map(m => `<option value="${m.nombre}" ${actual.mic === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("")}
-      </select>
+      <select id="pMic"></select>
     </div>
-    <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#fcd34d;margin-bottom:6px;cursor:pointer;">
-      <input type="checkbox" id="pInsert" ${actual.insert ? 'checked' : ''} onchange="actualizarPreviewInsert()"> 🎚️ Activar Compresor en Insert (Cable Y)
+    <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:${compLleno ? '#71717a' : '#fcd34d'};margin-bottom:6px;cursor:${compLleno ? 'not-allowed' : 'pointer'};">
+      <input type="checkbox" id="pInsert" ${actual.insert ? 'checked' : ''} ${compLleno ? 'disabled' : ''} onchange="actualizarPreviewInsert()">
+      🎚️ ${compLleno ? 'Multicom Pro lleno (4/4 canales ocupados)' : `Activar Compresor en Insert (${insertsOcupados}/4 usados)`}
     </label>
     <div id="previewInsertConsola" class="hidden" style="font-size:0.75rem;color:#34d399;background:#090503;padding:6px;border-radius:4px;margin-bottom:8px;font-family:monospace;"></div>
     <div style="display:flex;justify-content:flex-end;gap:6px;">
@@ -270,8 +290,28 @@ function abrirFormPista(idx) {
       <button class="btn-add" onclick="guardarPistaMesa()">Guardar Pista</button>
     </div>`;
 
-  actualizarSubPista(actual.ctx);
+  actualizarSubPista(actual.ctx, actual.mic);
   actualizarPreviewInsert();
+}
+
+function actualizarSubPista(ctxSel = null, micSel = null) {
+  const cat = document.getElementById("pCat").value;
+  const lista = cat === "Voces" ? VOCES : cat === "Étnicos" ? INSTRUMENTOS_ETNICOS : INSTRUMENTOS_TRAD;
+  document.getElementById("pCtx").innerHTML = lista.map(x => `<option value="${x}" ${x === ctxSel ? 'selected' : ''}>${x}</option>`).join("");
+
+  const opLinea = cat === "Voces" ? "" : `<option value="Línea / DI" ${micSel === 'Línea / DI' ? 'selected' : ''}>Línea / DI (TRS)</option>`;
+  const opMics = (window._micsFormCache || []).map(m => `<option value="${m.nombre}" ${micSel === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("");
+  document.getElementById("pMic").innerHTML = opLinea + opMics;
+
+  actualizarPreviewInsert();
+}
+
+function actualizarPreviewInsert() {
+  const chk = document.getElementById("pInsert").checked;
+  const box = document.getElementById("previewInsertConsola");
+  const ctx = document.getElementById("pCtx").value;
+  box.classList.toggle("hidden", !chk);
+  if (chk) box.innerHTML = `✅ Ajuste sugerido en Multicom Pro: ${obtenerPresetAuto("Compresor", ctx)}`;
 }
 
 function actualizarSubPista(seleccionado = null) {
@@ -330,7 +370,13 @@ function agregarMic() {
   if (!nombre || !nombre.trim()) return;
   const n = nombre.toLowerCase();
 
-  if (n.includes("dk707") || n.includes("kit")) {
+  const esKit = n.includes("dk707") || n.includes("kit") || confirm(
+    `¿"${nombre.trim()}" es un KIT de batería/percusión?\n\n` +
+    "👉 [ACEPTAR] = Sí, es un Kit (crea fichas individuales)\n" +
+    "👉 [CANCELAR] = No, es un micrófono individual"
+  );
+
+  if (esKit) {
     const base = Date.now();
     micros.push(
       { id: base + 1, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q71 (Bombo)`, usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves" },
@@ -342,11 +388,14 @@ function agregarMic() {
     return;
   }
 
+  const cant = Math.max(1, parseInt(prompt(`¿Cuántas unidades físicas tienes de "${nombre.trim()}"?`, "1")) || 1);
+  const etiquetaCant = cant > 1 ? ` (x${cant})` : "";
+
   const marcasCond = ["condensador", "at20", "nt1", "nt2", "u87", "c414", "c214", "b1", "b2", "c1", "c2", "c3", "p120", "p220", "p420", "mxl", "se2200", "rode", "neumann", "ambiental", "overhead"];
   const esCond = marcasCond.some(p => n.includes(p)) || confirm(
     "SELECCIONA EL ENTORNO DEL MICRÓFONO:\n\n" +
-    "👉 Pulsa [ACEPTAR] = 🎙️ ESTUDIO (Condensador)\n" +
-    "👉 Pulsa [CANCELAR] = 🎤 CONCIERTO (Dinámico)"
+    "👉 [ACEPTAR] = 🎙️ ESTUDIO (Condensador)\n" +
+    "👉 [CANCELAR] = 🎤 CONCIERTO (Dinámico)"
   );
 
   const esBombo = n.includes("bombo") || n.includes("beta 52") || n.includes("d112") || n.includes("e602") || n.includes("pra218");
@@ -355,7 +404,7 @@ function agregarMic() {
   micros.push({
     id: Date.now(),
     cat: esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)",
-    nombre: nombre.trim(),
+    nombre: nombre.trim() + etiquetaCant,
     usos: esBombo ? "Bombo, Cajón Peruano, Percusión Grave" : esInalambrico ? "Voz Principal Móvil, Teatro, Danza, Vientos" : esCond ? "Voz Principal, Coros, Cuerdas Acústicas, Vientos" : "Voz en Vivo, Amplificadores, Percusión",
     opciones: esBombo ? "Supercardioide | Realce Sub-Graves" : esInalambrico ? "UHF | Ajuste Sensibilidad AF | Squelch" : esCond ? "+48V Phantom | Pad -10dB | Low-Cut 100Hz" : "Cardioide | Alta resistencia al acople"
   });
