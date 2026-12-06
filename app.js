@@ -298,7 +298,7 @@ function esMicIdeal(m, ctx) {
   if (ctx.includes("Teclado")) return u.includes("amplificador") || u.includes("ambiente") || u.includes("c2");
   if (ctx.includes("Drone")) return u.includes("bombo") || u.includes("grave") || u.includes("b1") || u.includes("p120") || u.includes("c2") || u.includes("viento");
   if (ctx.includes("Percusión Grave")) return u.includes("bombo") || u.includes("grave") || u.includes("toms") || u.includes("p120");
-  if (ctx.includes("Percusión Aguda") || ctx.includes("Metálico")) return u.includes("caja") || u.includes("platos") || u.includes("percusión") || u.includes("metal");
+ if (ctx.includes("Percusión Aguda") || ctx.includes("Metálico")) return u.includes("caja") || u.includes("platos") || u.includes("percusión") || u.includes("metal");
   return true;
 }
 
@@ -381,12 +381,19 @@ function obtenerConexionVisual(p) {
   };
 }
 
+let escenasVisuales = JSON.parse(localStorage.getItem("misEscenasVisuales")) || {};
+
 function renderizarPatch() {
+  localStorage.setItem("misEscenasVisuales", JSON.stringify(escenasVisuales));
+  const nombres = Object.keys(escenasVisuales);
+  const selEscenas = nombres.length ? `<select onchange="cargarEscenaVisual(this.value)" style="margin-bottom:10px;font-size:0.82rem;"><option value="">📂 Cargar escena (${nombres.length})...</option>${nombres.map(n => `<option>${n}</option>`).join("")}</select>` : "";
+
   let html = "";
   for (let ch = 1; ch <= totalPistas; ch++) {
     const p = pistasData[ch] || { cat: "Voces", ctx: "Voz Masculina", fuente: "Línea / Teclado / DI", ins: false };
     const listaCtx = p.cat === "Voces" ? VOCES : INSTRUMENTOS;
     const con = obtenerConexionVisual(p);
+    const tipConsola = obtenerPresetAuto("Consola", p.ctx);
 
     html += `
       <div class="strip">
@@ -413,21 +420,43 @@ function renderizarPatch() {
         <label style="font-size:10px;color:#d6d3d1;display:flex;align-items:center;gap:4px;cursor:pointer;">
           <input type="checkbox" ${p.ins ? 'checked' : ''} onchange="actualizarPista(${ch},'ins',this.checked)"> Compresor en Insert
         </label>
+        <div style="font-size:9.5px;color:#34d399;background:#090503;padding:4px 6px;border-radius:4px;border:1px solid #451a03;font-family:monospace;">
+          ${tipConsola}
+        </div>
       </div>`;
   }
 
   document.getElementById("contenidoPatch").innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:6px;">
-        <span style="font-size:0.82rem;color:#fcd34d;">Pistas:</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        <span style="font-size:0.8rem;color:#fcd34d;">Pistas:</span>
         <button class="btn-sec" onclick="cambiarTotalPistas(2)">2 (US-2x2)</button>
         <button class="btn-sec" onclick="cambiarTotalPistas(8)">8 (UMC1820)</button>
         <button class="btn-sec" onclick="cambiarTotalPistas(24)">24 (ZED-24)</button>
-        <input type="number" value="${totalPistas}" onchange="cambiarTotalPistas(this.value)" style="width:55px;padding:5px;">
+        <input type="number" value="${totalPistas}" onchange="cambiarTotalPistas(this.value)" style="width:52px;padding:5px;">
       </div>
-      <button class="btn-add" onclick="copiarPatchWhatsApp()">📲 Copiar Rider</button>
+      <div style="display:flex;gap:5px;">
+        <button class="btn-sec" onclick="guardarEscenaVisual()">💾 Escena</button>
+        <button class="btn-add" onclick="copiarPatchWhatsApp()">📲 Rider</button>
+      </div>
     </div>
+    ${selEscenas}
     <div class="pistas-grid">${html}</div>`;
+}
+
+function guardarEscenaVisual() {
+  const nombre = prompt("Nombre de esta configuración de pistas:");
+  if (!nombre || !nombre.trim()) return;
+  escenasVisuales[nombre.trim()] = { totalPistas, pistasData: JSON.parse(JSON.stringify(pistasData)) };
+  renderizarPatch();
+  alert(`✅ Escena "${nombre.trim()}" guardada`);
+}
+
+function cargarEscenaVisual(nombre) {
+  if (!nombre || !escenasVisuales[nombre]) return;
+  totalPistas = escenasVisuales[nombre].totalPistas;
+  pistasData = JSON.parse(JSON.stringify(escenasVisuales[nombre].pistasData));
+  renderizarPatch();
 }
 
 function copiarPatchWhatsApp() {
@@ -443,9 +472,8 @@ function copiarPatchWhatsApp() {
   alert("✅ Diagrama copiado listo para WhatsApp");
 }
 
-
 function exportarRespaldo() {
-  const datos = JSON.stringify({ maquinas, presetsGuardados, micros, patchList }, null, 2);
+  const datos = JSON.stringify({ maquinas, presetsGuardados, micros, totalPistas, pistasData, escenasVisuales }, null, 2);
   const blob = new Blob([datos], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -463,7 +491,9 @@ function importarRespaldo(evento) {
       if (d.maquinas) maquinas = d.maquinas;
       if (d.presetsGuardados) presetsGuardados = d.presetsGuardados;
       if (d.micros) micros = d.micros;
-      if (d.patchList) patchList = d.patchList;
+      if (d.totalPistas) totalPistas = d.totalPistas;
+      if (d.pistasData) pistasData = d.pistasData;
+      if (d.escenasVisuales) escenasVisuales = d.escenasVisuales;
       renderizar();
       renderizarPatch();
       alert("✅ Respaldo completo restaurado");
