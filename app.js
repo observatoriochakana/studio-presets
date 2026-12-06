@@ -281,6 +281,76 @@ function obtenerAjusteMic(m, ctx) {
   }
   return `⚙️ CONFIG: ${m.opciones} | ${esFuerte ? "Alejar 25cm" : "Cercano 10-15cm"}`;
 }
+function cambiarVista(vista) {
+  ["Racks", "Micros", "Patch"].forEach(v => {
+    document.getElementById("vista" + v).classList.toggle("hidden", v.toLowerCase() !== vista);
+    document.getElementById("tab" + v).classList.toggle("active", v.toLowerCase() === vista);
+  });
+  document.getElementById("barraFiltros").classList.toggle("hidden", vista === "patch");
+  if (vista === "patch") renderizarPatch();
+}
+
+function esMicIdeal(m, ctx) {
+  const u = (m.usos + " " + m.nombre).toLowerCase();
+  if (ctx.includes("Voz")) return u.includes("voz") || u.includes("coro") || u.includes("locución");
+  if (ctx.includes("Flauta")) return u.includes("viento") || u.includes("flauta") || u.includes("ambiente");
+  if (ctx.includes("Cuerda")) return u.includes("cuerda") || u.includes("guitarra") || u.includes("ambiente");
+  if (ctx.includes("Teclado")) return u.includes("amplificador") || u.includes("ambiente") || u.includes("c2");
+  if (ctx.includes("Drone")) return u.includes("bombo") || u.includes("grave") || u.includes("b1") || u.includes("p120") || u.includes("c2") || u.includes("viento");
+  if (ctx.includes("Percusión Grave")) return u.includes("bombo") || u.includes("grave") || u.includes("toms") || u.includes("p120");
+  if (ctx.includes("Percusión Aguda") || ctx.includes("Metálico")) return u.includes("caja") || u.includes("platos") || u.includes("percusión") || u.includes("metal");
+  return true;
+}
+
+function renderizarMicros() {
+  localStorage.setItem("misMicros", JSON.stringify(micros));
+  const cat = document.getElementById("filtroCat")?.value || "Voces";
+  const ctx = document.getElementById("filtroCtx")?.value || "Voz Masculina";
+  const soloIdeales = document.getElementById("chkIdeales")?.checked;
+  const grupos = entornoActual === "Estudio" ? ["Condensador (Estudio)"] : ["Dinámico (Concierto)"];
+
+  document.getElementById("seccionMicrofonia").innerHTML = grupos.map(g => {
+    let lista = micros.filter(m => m.cat === g).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    if (soloIdeales) lista = lista.filter(m => esMicIdeal(m, ctx));
+    if (lista.length === 0) return "";
+    return `
+      <h3 style="color:#fcd34d; font-size:0.82rem; text-transform:uppercase; letter-spacing:1px; margin:14px 0 8px;">${g}</h3>
+      ${lista.map(m => {
+        const clave = `mic_${m.id}_${cat}_${ctx}`;
+        const texto = presetsGuardados[clave] || obtenerAjusteMic(m, ctx);
+        const colorTexto = presetsGuardados[clave] ? "#fbbf24" : "#34d399";
+        return `
+        <div class="card" style="padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#fef3c7; font-size:0.95rem;">${m.nombre}</strong>
+            <div>
+              <button onclick="editarMic(${m.id}, '${cat}', '${ctx}')" style="background:none; border:none; color:#fbbf24; cursor:pointer; font-size:0.8rem; margin-right:6px;">✏️ Editar</button>
+              <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
+            </div>
+          </div>
+          <div style="font-size:0.78rem; color:#d6d3d1; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
+          <div style="font-size:0.78rem; color:${colorTexto}; background:#120904; border:1px solid #5c280b; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
+            ${texto}
+          </div>
+        </div>`;
+      }).join("")}`;
+  }).join("") || `<p style="text-align:center;color:#a1a1aa;font-size:0.9rem;">No hay micrófonos ideales para este contexto en modo ${entornoActual}.</p>`;
+}
+
+function editarMic(id, cat, ctx) {
+  const clave = `mic_${id}_${cat}_${ctx}`;
+  const nuevo = prompt(`Nota para ${cat} - ${ctx}:\n(Vacío = automático)`, presetsGuardados[clave] || "");
+  if (nuevo === null) return;
+  if (nuevo.trim() === "") delete presetsGuardados[clave];
+  else presetsGuardados[clave] = nuevo.trim();
+  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
+  renderizarMicros();
+}
+
+function quitarMic(id) {
+  micros = micros.filter(m => m.id !== id);
+  renderizarMicros();
+}
 
 let totalPistas = parseInt(localStorage.getItem("totalPistas")) || 8;
 let pistasData = JSON.parse(localStorage.getItem("pistasData")) || {};
