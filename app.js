@@ -147,6 +147,43 @@ let micros = JSON.parse(localStorage.getItem("misMicros")) || [
   { id: 207, cat: "Dinámico (Concierto)", nombre: "Superlux PRA218B (Bombo)", usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves 50Hz" }
 ];
 
+function agregarMic() {
+  const nombre = prompt("Modelo del micrófono o Kit (ej. Shure SM58, Samson DK707):");
+  if (!nombre || !nombre.trim()) return;
+  const n = nombre.toLowerCase();
+
+  if (n.includes("dk707") || n.includes("kit")) {
+    const base = Date.now();
+    micros.push(
+      { id: base + 1, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q71 (Bombo)`, usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves" },
+      { id: base + 2, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q72 (Caja)`, usos: "Caja / Redoblante, Percusión Aguda", opciones: "Supercardioide | Alta presión sonora" },
+      { id: base + 3, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q73 (Toms x3)`, usos: "Toms, Congas, Bongós, Percusión Étnica", opciones: "Supercardioide | Pinzas de aro" },
+      { id: base + 4, cat: "Condensador (Estudio)", nombre: `${nombre.trim()} - C02 (Overheads x2)`, usos: "Platos, Ambiente Batería, Cuerdas Pulsadas, Flautas", opciones: "+48V Phantom | Par Estéreo" }
+    );
+    renderizarMicros();
+    return;
+  }
+
+  const marcasCond = ["condensador", "at20", "nt1", "nt2", "u87", "c414", "c214", "b1", "b2", "c1", "c2", "c3", "p120", "p220", "p420", "mxl", "se2200", "rode", "neumann", "ambiental", "overhead"];
+  const esCond = marcasCond.some(p => n.includes(p)) || confirm(
+    "SELECCIONA EL ENTORNO DEL MICRÓFONO:\n\n" +
+    "👉 Pulsa [ACEPTAR] = 🎙️ ESTUDIO (Condensador)\n" +
+    "👉 Pulsa [CANCELAR] = 🎤 CONCIERTO (Dinámico)"
+  );
+
+  const esBombo = n.includes("bombo") || n.includes("beta 52") || n.includes("d112") || n.includes("e602") || n.includes("pra218");
+  const esInalambrico = n.includes("inalambrico") || n.includes("inalámbrico") || n.includes("ew") || n.includes("cintillo") || n.includes("slx") || n.includes("ulx");
+
+  micros.push({
+    id: Date.now(),
+    cat: esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)",
+    nombre: nombre.trim(),
+    usos: esBombo ? "Bombo, Cajón Peruano, Percusión Grave" : esInalambrico ? "Voz Principal Móvil, Teatro, Danza, Vientos" : esCond ? "Voz Principal, Coros, Cuerdas Acústicas, Vientos" : "Voz en Vivo, Amplificadores, Percusión",
+    opciones: esBombo ? "Supercardioide | Realce Sub-Graves" : esInalambrico ? "UHF | Ajuste Sensibilidad AF | Squelch" : esCond ? "+48V Phantom | Pad -10dB | Low-Cut 100Hz" : "Cardioide | Alta resistencia al acople"
+  });
+  renderizarMicros();
+}
+
 function obtenerAjusteMic(m, ctx) {
   const esFuerte = ctx.includes("Percusión") || ctx.includes("Trompa") || ctx.includes("Metálico");
   const esAgudoOVoz = ctx.includes("Voz") || ctx.includes("Flauta") || ctx.includes("Aguda");
@@ -221,43 +258,6 @@ function editarMic(id, cat, ctx) {
   if (nuevo.trim() === "") delete presetsGuardados[clave];
   else presetsGuardados[clave] = nuevo.trim();
   localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
-  renderizarMicros();
-}
-
-function agregarMic() {
-  const nombre = prompt("Modelo del micrófono o Kit (ej. Shure SM58, Samson DK707):");
-  if (!nombre || !nombre.trim()) return;
-  const n = nombre.toLowerCase();
-
-  if (n.includes("dk707") || n.includes("kit")) {
-    const base = Date.now();
-    micros.push(
-      { id: base + 1, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q71 (Bombo)`, usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves" },
-      { id: base + 2, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q72 (Caja)`, usos: "Caja / Redoblante, Percusión Aguda", opciones: "Supercardioide | Alta presión sonora" },
-      { id: base + 3, cat: "Dinámico (Concierto)", nombre: `${nombre.trim()} - Q73 (Toms x3)`, usos: "Toms, Congas, Bongós, Percusión Étnica", opciones: "Supercardioide | Pinzas de aro" },
-      { id: base + 4, cat: "Condensador (Estudio)", nombre: `${nombre.trim()} - C02 (Overheads x2)`, usos: "Platos, Ambiente Batería, Cuerdas Pulsadas, Flautas", opciones: "+48V Phantom | Par Estéreo" }
-    );
-    renderizarMicros();
-    return;
-  }
-
-  const marcasCond = ["condensador", "at20", "nt1", "nt2", "u87", "c414", "c214", "b1", "b2", "c1", "c2", "c3", "p120", "p220", "p420", "mxl", "se2200", "rode", "neumann", "ambiental", "overhead"];
-  const esCond = marcasCond.some(p => n.includes(p)) || confirm(
-    "SELECCIONA EL ENTORNO DEL MICRÓFONO:\n\n" +
-    "👉 Pulsa [ACEPTAR] = 🎙️ ESTUDIO (Condensador)\n" +
-    "👉 Pulsa [CANCELAR] = 🎤 CONCIERTO (Dinámico)"
-  );
-
-  const esBombo = n.includes("bombo") || n.includes("beta 52") || n.includes("d112") || n.includes("e602") || n.includes("pra218");
-  const esInalambrico = n.includes("inalambrico") || n.includes("inalámbrico") || n.includes("ew") || n.includes("cintillo") || n.includes("slx") || n.includes("ulx");
-
-  micros.push({
-    id: Date.now(),
-    cat: esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)",
-    nombre: nombre.trim(),
-    usos: esBombo ? "Bombo, Cajón Peruano, Percusión Grave" : esInalambrico ? "Voz Principal Móvil, Teatro, Danza, Vientos" : esCond ? "Voz Principal, Coros, Cuerdas Acústicas, Vientos" : "Voz en Vivo, Amplificadores, Percusión",
-    opciones: esBombo ? "Supercardioide | Realce Sub-Graves" : esInalambrico ? "UHF | Ajuste Sensibilidad AF | Squelch" : esCond ? "+48V Phantom | Pad -10dB | Low-Cut 100Hz" : "Cardioide | Alta resistencia al acople"
-  });
   renderizarMicros();
 }
 
