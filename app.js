@@ -328,6 +328,18 @@ function abrirFormPista(idx) {
   actualizarPreviewInsert();
 }
 
+function actualizarSubPista(ctxSel = null, micSel = null) {
+  const cat = document.getElementById("pCat").value;
+  const lista = cat === "Voces" ? VOCES : cat === "Étnicos" ? INSTRUMENTOS_ETNICOS : INSTRUMENTOS_TRAD;
+  document.getElementById("pCtx").innerHTML = lista.map(x => `<option value="${x}" ${x === ctxSel ? 'selected' : ''}>${x}</option>`).join("");
+
+  const opLinea = cat === "Voces" ? "" : `<option value="Línea / DI" ${micSel === 'Línea / DI' ? 'selected' : ''}>Línea / DI (TRS)</option>`;
+  const opMics = (window._micsFormCache || []).map(m => `<option value="${m.nombre}" ${micSel === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("");
+  document.getElementById("pMic").innerHTML = opLinea + opMics || '<option value="Sin micrófonos">Sin micrófonos libres</option>';
+
+  actualizarPreviewInsert();
+}
+
 function actualizarPreviewInsert() {
   const chkIns = document.getElementById("pInsert").checked;
   const chkFx = document.getElementById("pFx").checked;
@@ -354,6 +366,11 @@ function guardarPistaMesa() {
 
   if (editandoPistaIdx !== null) pistasMesa[editandoPistaIdx] = dato;
   else pistasMesa.push(dato);
+  renderizar();
+}
+
+function quitarPistaMesa(idx) {
+  pistasMesa.splice(idx, 1);
   renderizar();
 }
 
