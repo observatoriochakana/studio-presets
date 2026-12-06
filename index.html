@@ -3,24 +3,37 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StudioRack - Presets de Estudio</title>
-  <script src="https://tailwindcss.com"></script>
+  <title>StudioRack Pro</title>
+  <style>
+    body { background: #09090b; color: #f4f4f5; font-family: system-ui, sans-serif; max-width: 850px; margin: 0 auto; padding: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 20px; }
+    h1 { color: #f59e0b; font-size: 1.3rem; margin: 0; }
+    .btn-add { background: #d97706; color: #000; font-weight: bold; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    select { background: #18181b; color: #fff; border: 1px solid #3f3f46; padding: 10px; border-radius: 6px; font-size: 1rem; width: 100%; }
+    .card { background: #18181b; border: 2px solid #27272a; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #27272a; padding-bottom: 8px; margin-bottom: 10px; }
+    .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+    .tipo { font-size: 0.7rem; text-transform: uppercase; color: #a1a1aa; display: block; }
+    .nombre { font-size: 1.05rem; font-weight: bold; }
+    .acciones button { background: none; border: none; cursor: pointer; font-size: 0.85rem; margin-left: 10px; }
+    .preset-box { background: #000; color: #34d399; font-family: monospace; padding: 12px; border-radius: 6px; border: 1px solid #27272a; font-size: 0.9rem; }
+    .eq-bars { display: flex; align-items: flex-end; gap: 6px; height: 42px; background: #09090b; padding: 8px; border-radius: 6px; margin-top: 10px; }
+    .eq-col { flex: 1; background: #27272a; height: 100%; display: flex; align-items: flex-end; border-radius: 2px; }
+    .eq-fill { width: 100%; background: #f59e0b; border-radius: 2px; }
+    @media (max-width: 600px) { .filtros { grid-template-columns: 1fr; } }
+  </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 p-4 max-w-4xl mx-auto">
-  <header class="flex justify-between items-center border-b border-zinc-800 pb-4 mb-6">
-    <h1 class="text-xl font-bold text-amber-500">🎛️ StudioRack Pro</h1>
-    <button onclick="agregarMaquina()" class="bg-amber-600 hover:bg-amber-500 text-black font-semibold px-3 py-1.5 rounded text-sm">
-      + Agregar Máquina
-    </button>
+<body>
+  <header>
+    <h1>🎛️ StudioRack Pro</h1>
+    <button class="btn-add" onclick="agregarMaquina()">+ Agregar Máquina</button>
   </header>
-
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-    <select id="filtroCat" onchange="actualizarContextos()" class="bg-zinc-900 border border-zinc-700 p-2.5 rounded"></select>
-    <select id="filtroCtx" onchange="renderizar()" class="bg-zinc-900 border border-zinc-700 p-2.5 rounded"></select>
+  <div class="filtros">
+    <select id="filtroCat" onchange="actualizarContextos()"></select>
+    <select id="filtroCtx" onchange="renderizar()"></select>
   </div>
-
-  <div id="listaMaquinas" class="space-y-4"></div>
-
+  <div id="listaMaquinas"></div>
   <script src="app.js"></script>
 </body>
 </html>
