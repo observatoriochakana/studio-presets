@@ -10,53 +10,51 @@ let maquinas = JSON.parse(localStorage.getItem("misMaquinas")) || [
 ];
 let presetsGuardados = JSON.parse(localStorage.getItem("misPresets")) || {};
 
+const CURVAS_EQ = {
+  "Voz Masculina":    { txt: "HPF 80Hz | +2dB en 125Hz | -3dB en 315Hz | +3dB en 3.15kHz | +2dB en 10kHz", b: Array.of(10,12,18,35,62,65,55,40,30,32,42,50,55,58,60,62,68,75,78,72,65,60,64,68,65,58,50,45,40,35,30) },
+  "Voz Femenina":     { txt: "HPF 100Hz | -2dB en 250Hz | +3dB en 2.5kHz | +4dB en 8kHz | +3dB en 12.5kHz", b: Array.of(8,8,10,15,28,45,50,45,35,32,38,48,55,60,65,72,78,80,75,70,72,78,85,82,78,70,62,55,48,40,35) },
+  "Voz Infantil":     { txt: "HPF 120Hz | +2dB en 400Hz | -2dB en 2kHz | +3dB en 10kHz", b: Array.of(5,5,8,10,18,35,48,52,58,62,58,52,50,50,48,42,38,40,48,55,62,68,75,80,78,70,60,52,45,38,30) },
+  "Voz Grave":        { txt: "HPF 63Hz | -4dB en 160Hz | +2dB en 800Hz | +4dB en 4kHz", b: Array.of(12,18,30,45,40,30,25,30,42,52,58,62,65,62,58,62,70,78,82,78,70,65,62,60,55,50,45,40,35,30,25) },
+  "Voz Aguda":        { txt: "HPF 100Hz | +3dB en 200Hz | -3dB en 3.15kHz | +2dB en 12kHz", b: Array.of(8,8,10,15,30,55,68,65,55,48,45,48,50,48,42,35,30,32,40,48,55,60,65,70,68,62,55,48,42,35,30) },
+  "Viento / Flauta":  { txt: "HPF 100Hz | -3dB en 400Hz | +2dB en 1.6kHz | +4dB en 10kHz (Aire)", b: Array.of(8,8,10,15,28,45,50,45,38,30,32,42,52,60,65,68,65,60,58,62,68,75,82,88,85,78,68,58,50,42,35) },
+  "Cuerda Pulsada":   { txt: "HPF 80Hz | +3dB en 125Hz | -4dB en 315Hz | +3dB en 5kHz", b: Array.of(10,12,18,35,68,72,58,38,25,28,40,50,55,58,60,62,65,68,72,78,75,70,68,70,68,62,55,48,42,35,30) },
+  "Percusión Grave":  { txt: "Corte 31Hz | +5dB en 63Hz | -4dB en 250Hz | +3dB en 2.5kHz (Ataque)", b: Array.of(15,25,55,88,92,75,45,28,25,35,45,50,52,55,60,68,72,68,60,55,50,48,45,42,38,35,30,28,25,22,20) },
+  "Percusión Aguda":  { txt: "HPF 160Hz | -3dB en 500Hz | +3dB en 4kHz | +5dB en 12.5kHz (Brillo)", b: Array.of(5,5,5,8,10,15,25,40,45,35,32,40,48,52,58,65,72,78,80,78,82,88,92,90,85,78,68,58,50,42,35) },
+  "Metálico / Armónico": { txt: "HPF 125Hz | -4dB en 1kHz | -3dB en 3.15kHz | +4dB en 10kHz", b: Array.of(5,5,8,12,20,38,50,52,48,42,35,28,30,38,45,42,32,35,48,58,65,72,80,85,82,75,65,55,48,40,32) },
+  "Drone / Trompa":   { txt: "Corte 31Hz | +4dB en 80Hz | +3dB en 160Hz | -3dB en 500Hz | +2dB en 2kHz", b: Array.of(12,20,45,78,85,80,72,58,42,32,35,45,55,62,65,62,58,52,48,45,42,40,38,35,32,30,28,25,22,20,18) }
+};
+
 function obtenerPresetAuto(tipo, ctx) {
-  if (tipo === "Ecualizador") {
-    return (ctx.includes("Grave") || ctx.includes("Drone"))
-      ? "Corte 40Hz | +3dB en 100Hz | -2dB en 400Hz | +2dB en 5kHz"
-      : "HPF 80Hz | -3dB en 250Hz | +3dB en 3.15kHz | +4dB en 10kHz";
-  }
+  if (tipo === "Ecualizador") return CURVAS_EQ[ctx]?.txt || "HPF 80Hz | Plano 0dB";
   if (tipo === "Compresor") {
-    return ctx.includes("Percusión")
-      ? "Ratio 4:1 | Attack 15ms | Release 80ms | Threshold -12dB"
-      : "Ratio 3:1 | Attack 10ms | Release Auto | Threshold -18dB";
+    return ctx.includes("Percusión") ? "Ratio 4:1 | Attack 15ms | Release 80ms | Threshold -12dB"
+      : ctx.includes("Voz") ? "Ratio 3:1 | Attack 10ms | Release Auto | Threshold -18dB"
+      : "Ratio 2.5:1 | Attack 20ms | Release 120ms | Threshold -16dB";
   }
   if (tipo === "Multiefectos") {
-    return (ctx.includes("Flauta") || ctx.includes("Voz"))
-      ? "Plate Reverb | Decay 1.8s | Pre-Delay 25ms | Mix 22%"
-      : "Ambience Room | Decay 0.9s | Pre-Delay 10ms | Mix 15%";
+    return ctx.includes("Flauta") || ctx.includes("Voz") ? "Plate Reverb | Decay 1.8s | Pre-Delay 25ms | Mix 22%"
+      : ctx.includes("Percusión") ? "Ambience Room | Decay 0.7s | Pre-Delay 8ms | Mix 12%"
+      : "Hall Stereo | Decay 2.2s | Pre-Delay 30ms | Mix 20%";
   }
-  return "Gain +25dB | HPF ON (100Hz) | EQ Mid-Sweep 2.5kHz (+2dB)";
-}
-function iniciarFiltros() {
-  document.getElementById("filtroCat").innerHTML = CATEGORIAS.map(c => `<option value="${c}">${c}</option>`).join("");
-  actualizarContextos();
-}
-
-function actualizarContextos() {
-  const cat = document.getElementById("filtroCat").value;
-  const lista = cat === "Voces" ? VOCES : INSTRUMENTOS;
-  document.getElementById("filtroCtx").innerHTML = lista.map(i => `<option value="${i}">${i}</option>`).join("");
-  renderizar();
+  return ctx.includes("Grave") || ctx.includes("Drone")
+    ? "Gain +22dB | HPF OFF | Low +2dB | Mid-Sweep 350Hz (-2dB)"
+    : "Gain +25dB | HPF ON (100Hz) | EQ Mid-Sweep 2.5kHz (+2dB)";
 }
 
 function crearGrafico(tipo, ctx) {
   if (tipo !== "Ecualizador") return "";
-  const esGrave = ctx.includes("Grave") || ctx.includes("Drone");
-  const alturas = esGrave
-    ? Array.of(10,15,25,55,75,85,80,70,55,45,35,30,32,40,48,50,52,55,58,62,65,68,70,68,62,55,50,45,40,35,30)
-    : Array.of(10,10,12,18,30,45,50,48,40,32,28,30,38,48,55,60,65,72,78,82,80,75,70,74,80,85,82,75,65,55,45);
-
+  const alturas = CURVAS_EQ[ctx]?.b || Array(31).fill(50);
   const barras = alturas.map(h => `<div class="eq-col"><div class="eq-fill" style="height:${h}%"></div></div>`).join("");
   return `
     <div class="eq-wrap">
       <div class="eq-zero"></div>
       <div class="eq-bars">${barras}</div>
-      <div class="eq-labels">
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:#71717a;font-family:monospace;margin-top:6px;">
         <span>20Hz</span><span>63Hz</span><span>160Hz</span><span>400Hz</span><span>1kHz</span><span>2.5k</span><span>6.3k</span><span>20kHz</span>
       </div>
     </div>`;
 }
+
 
 function renderizar() {
   const cat = document.getElementById("filtroCat").value;
@@ -109,3 +107,55 @@ function quitarMaquina(id) {
 }
 
 iniciarFiltros();
+
+let micros = JSON.parse(localStorage.getItem("misMicros")) || [
+  { id: 101, cat: "Condensador (Estudio)", nombre: "Behringer B1 Cardioide", usos: "Voz Principal, Coros, Guitarra Acústica, Vientos", opciones: "+48V Phantom | Pad -10dB | Low-Cut 100Hz" },
+  { id: 102, cat: "Condensador (Estudio)", nombre: "Behringer C1 Cardioide", usos: "Voz, Guitarra Acústica, Percusión Menor", opciones: "+48V Phantom | Cardioide fijo" },
+  { id: 103, cat: "Condensador (Estudio)", nombre: "Behringer C2 (Par Estéreo)", usos: "Overheads, Cuerdas Pulsadas, Ambiente, Flautas", opciones: "+48V Phantom | Pad -10dB | Low-Cut 120Hz" },
+  { id: 104, cat: "Condensador (Estudio)", nombre: "AKG P120 Cardioide", usos: "Voz, Amplificadores, Percusión, Vientos", opciones: "+48V Phantom | Pad -20dB | Bass-Cut 300Hz" },
+  { id: 105, cat: "Condensador (Estudio)", nombre: "Apextone Ambiental Apsm320e", usos: "Ambiente de Sala, Coros Grupales, Ensambles Étnicos", opciones: "+48V Phantom | Captación Amplia" },
+  { id: 201, cat: "Dinámico (Concierto)", nombre: "Sennheiser XS1", usos: "Voz Coros, Locución, Presentaciones", opciones: "Switch Mute ON/OFF | Cardioide" },
+  { id: 202, cat: "Dinámico (Concierto)", nombre: "Sennheiser Evolution e935", usos: "Voz Principal en Vivo, Metales", opciones: "Cardioide | Alta resistencia al acople" },
+  { id: 203, cat: "Dinámico (Concierto)", nombre: "Sennheiser Evolution e945 (x2)", usos: "Voz Solista Potente, Escenarios Ruidosos", opciones: "Supercardioide | Máximo rechazo lateral" },
+  { id: 204, cat: "Dinámico (Concierto)", nombre: "Sennheiser eW100 G2 Inalámbrico", usos: "Voz Principal Móvil, Animación, Teatro", opciones: "UHF | Sensibilidad AF -18dB | Squelch" },
+  { id: 205, cat: "Dinámico (Concierto)", nombre: "Line-Tech WHS2 Cintillo Inalámbrico", usos: "Voz Manos Libres, Danza, Flauta / Vientos", opciones: "Inalámbrico | Gain Bodypack | Posición lateral" },
+  { id: 206, cat: "Dinámico (Concierto)", nombre: "Samson DK707 (Kit Batería)", usos: "Bombo, Caja, Toms, Percusión Étnica Grave/Aguda", opciones: "7 Piezas | Pinzas de aro | Condensadores OH (+48V)" },
+  { id: 207, cat: "Dinámico (Concierto)", nombre: "Superlux PRA218B (Bombo)", usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves 50Hz" }
+];
+
+function renderizarMicros() {
+  localStorage.setItem("misMicros", JSON.stringify(micros));
+  const grupos = ["Condensador (Estudio)", "Dinámico (Concierto)"];
+  document.getElementById("seccionMicrofonia").innerHTML = grupos.map(g => {
+    const lista = micros.filter(m => m.cat === g);
+    return `
+      <h3 style="color:#a1a1aa; font-size:0.85rem; text-transform:uppercase; letter-spacing:1px; margin:16px 0 8px;">${g}</h3>
+      ${lista.map(m => `
+        <div class="card" style="padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#f4f4f5; font-size:0.95rem;">${m.nombre}</strong>
+            <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
+          </div>
+          <div style="font-size:0.8rem; color:#34d399; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
+          <div style="font-size:0.75rem; color:#fbbf24; background:#09090b; padding:5px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">⚙️ ${m.opciones}</div>
+        </div>
+      `).join("")}`;
+  }).join("");
+}
+
+function agregarMic() {
+  const nombre = prompt("Modelo del micrófono:");
+  if (!nombre) return;
+  const esCond = confirm("¿Es de Condensador para Estudio?\n(Aceptar = Condensador Estudio | Cancelar = Dinámico Concierto)");
+  const usos = prompt("¿Para qué sirve? (ej. Voz, Guitarra, Percusión):", "Voz, Instrumentos");
+  const opciones = prompt("Opciones / Switches (ej. +48V | Pad -10dB | Low-Cut):", esCond ? "+48V Phantom | Pad -10dB" : "Cardioide");
+  micros.push({ id: Date.now(), cat: esCond ? "Condensador (Estudio)" : "Dinámico (Concierto)", nombre, usos, opciones });
+  renderizarMicros();
+}
+
+function quitarMic(id) {
+  micros = micros.filter(m => m.id !== id);
+  renderizarMicros();
+}
+
+renderizarMicros();

@@ -30,13 +30,28 @@
 <body>
   <header>
     <h1>🎛️ StudioRack Pro</h1>
-    <button class="btn-add" onclick="agregarMaquina()">+ Agregar Máquina</button>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button onclick="exportarRespaldo()" style="background:#27272a;color:#e4e4e7;border:1px solid #3f3f46;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:0.85rem" title="Guardar respaldo">💾</button>
+      <button onclick="document.getElementById('inputImportar').click()" style="background:#27272a;color:#e4e4e7;border:1px solid #3f3f46;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:0.85rem" title="Cargar respaldo">📂</button>
+      <input type="file" id="inputImportar" accept=".json" style="display:none" onchange="importarRespaldo(event)">
+      <button class="btn-add" onclick="agregarMaquina()">+ Máquina</button>
+    </div>
   </header>
+
   <div class="filtros">
     <select id="filtroCat" onchange="actualizarContextos()"></select>
     <select id="filtroCtx" onchange="renderizar()"></select>
   </div>
   <div id="listaMaquinas"></div>
+
+    <section style="margin-top:32px; border-top:2px solid #27272a; padding-top:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h2 style="color:#f59e0b; font-size:1.2rem; margin:0;">🎙️ Microfonía</h2>
+      <button class="btn-add" onclick="agregarMic()">+ Micrófono</button>
+    </div>
+    <div id="seccionMicrofonia"></div>
+  </section>
+
   <script src="app.js"></script>
 </body>
 </html>
