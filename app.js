@@ -130,15 +130,6 @@ function actualizarContextos() {
 
 let equipoMesaId = parseInt(localStorage.getItem("equipoMesaId")) || 4;
 let pistasMesa = JSON.parse(localStorage.getItem("pistasMesa")) || [];
-
-function seleccionarMesa(id) {
-  equipoMesaId = parseInt(id);
-  localStorage.setItem("equipoMesaId", equipoMesaId);
-  renderizar();
-}
-
-let equipoMesaId = parseInt(localStorage.getItem("equipoMesaId")) || 4;
-let pistasMesa = JSON.parse(localStorage.getItem("pistasMesa")) || [];
 let editandoPistaIdx = null;
 
 function seleccionarMesa(id) {
