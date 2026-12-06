@@ -43,8 +43,19 @@ function actualizarContextos() {
 function crearGrafico(tipo, ctx) {
   if (tipo !== "Ecualizador") return "";
   const esGrave = ctx.includes("Grave") || ctx.includes("Drone");
-    const alturas = esGrave ? Array.of(25, 85, 70, 40, 30, 50, 65, 70, 50) : Array.of(20, 30, 45, 35, 60, 80, 75, 85, 65);
-  return `<div class="eq-bars">${alturas.map(h => `<div class="eq-col"><div class="eq-fill" style="height:${h}%"></div></div>`).join("")}</div>`;
+  const alturas = esGrave
+    ? Array.of(10,15,25,55,75,85,80,70,55,45,35,30,32,40,48,50,52,55,58,62,65,68,70,68,62,55,50,45,40,35,30)
+    : Array.of(10,10,12,18,30,45,50,48,40,32,28,30,38,48,55,60,65,72,78,82,80,75,70,74,80,85,82,75,65,55,45);
+
+  const barras = alturas.map(h => `<div class="eq-col"><div class="eq-fill" style="height:${h}%"></div></div>`).join("");
+  return `
+    <div class="eq-wrap">
+      <div class="eq-zero"></div>
+      <div class="eq-bars">${barras}</div>
+      <div class="eq-labels">
+        <span>20Hz</span><span>63Hz</span><span>160Hz</span><span>400Hz</span><span>1kHz</span><span>2.5k</span><span>6.3k</span><span>20kHz</span>
+      </div>
+    </div>`;
 }
 
 function renderizar() {
