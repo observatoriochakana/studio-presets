@@ -137,6 +137,22 @@ function seleccionarMesa(id) {
   renderizar();
 }
 
+let equipoMesaId = parseInt(localStorage.getItem("equipoMesaId")) || 4;
+let pistasMesa = JSON.parse(localStorage.getItem("pistasMesa")) || [];
+let editandoPistaIdx = null;
+
+function seleccionarMesa(id) {
+  equipoMesaId = parseInt(id);
+  localStorage.setItem("equipoMesaId", equipoMesaId);
+  renderizar();
+}
+
+function obtenerMaxCanales(nombre) {
+  if (nombre.includes("2x2")) return 2;
+  if (nombre.includes("1820") || nombre.includes("8ch")) return 8;
+  return 24;
+}
+
 function renderizar() {
   const cat = document.getElementById("filtroCat").value;
   const ctx = document.getElementById("filtroCtx").value;
@@ -147,22 +163,21 @@ function renderizar() {
   if (mesas.length && !mesas.some(m => m.id === equipoMesaId)) equipoMesaId = mesas[0].id;
   const mesaActiva = mesas.find(m => m.id === equipoMesaId) || { id: 4, nombre: "Allen & Heath ZED-24", tipo: "Consola" };
 
-  const otrasMaquinas = maquinas
-    .filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz")
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-
   const filasPistas = pistasMesa.sort((a, b) => a.ch - b.ch).map((p, idx) => `
-    <div style="background:#0c0603;border:1px solid #5c280b;border-radius:6px;padding:8px 10px;margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
-      <div style="font-size:0.84rem;">
-        <strong style="color:#22d3ee;">CH ${String(p.ch).padStart(2, '0')}</strong> • <b style="color:#fef3c7;">${p.fuente}</b>
-        <div style="font-size:0.75rem;color:#34d399;font-family:monospace;margin-top:2px;">
-          🎙️ ${p.mic} • 🔌 ${p.conector} ${p.phantom ? '| ⚡+48V' : ''}
+    <div style="background:#0c0603;border:1px solid #5c280b;border-radius:6px;padding:8px 10px;margin-top:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:0.84rem;">
+          <strong style="color:#22d3ee;">CH ${String(p.ch).padStart(2, '0')}</strong> • <b style="color:#fef3c7;">${p.ctx}</b> <span style="font-size:0.72rem;color:#a1a1aa;">(${p.cat})</span>
+          <div style="font-size:0.75rem;color:#34d399;font-family:monospace;margin-top:2px;">
+            🎙️ ${p.mic} • 🔌 ${p.conector} ${p.phantom ? '| ⚡+48V' : ''}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button onclick="abrirFormPista(${idx})" style="background:none;border:none;color:#fbbf24;cursor:pointer;font-size:0.85rem;">✏️</button>
+          <button onclick="quitarPistaMesa(${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.85rem;">✖</button>
         </div>
       </div>
-      <div style="display:flex;gap:8px;">
-        <button onclick="editarPistaMesa(${idx})" style="background:none;border:none;color:#fbbf24;cursor:pointer;font-size:0.82rem;">✏️</button>
-        <button onclick="quitarPistaMesa(${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.82rem;">✖</button>
-      </div>
+      ${p.insert ? `<div style="margin-top:5px;padding:4px 6px;background:#1c0f07;border-left:2px solid #f59e0b;font-size:0.72rem;color:#fcd34d;font-family:monospace;">🎚️ Compresor Insert: ${obtenerPresetAuto("Compresor", p.ctx)}</div>` : ''}
     </div>`).join("");
 
   const tarjetaMesa = `
@@ -174,13 +189,15 @@ function renderizar() {
             ${mesas.map(m => `<option value="${m.id}" ${m.id === mesaActiva.id ? 'selected' : ''}>${m.nombre}</option>`).join("")}
           </select>
         </div>
-        <button class="btn-add" onclick="agregarPistaMesa()">+ Pista</button>
+        <button class="btn-add" onclick="abrirFormPista(null)">+ Pista</button>
       </div>
+      <div id="formPistaMesa" class="hidden" style="background:#140a05;border:1px solid #f59e0b;border-radius:8px;padding:10px;margin-bottom:10px;"></div>
       <div class="preset-box" style="margin-bottom:8px;">${obtenerPresetAuto(mesaActiva.tipo, ctx)}</div>
-      <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:4px;">🎛️ Pistas ocupadas (${pistasMesa.length}):</div>
+      <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:4px;">🎛️ Pistas ocupadas (${pistasMesa.length}/${obtenerMaxCanales(mesaActiva.nombre)}):</div>
       ${filasPistas || '<div style="font-size:0.78rem;color:#a1a1aa;font-style:italic;">Sin pistas asignadas. Pulsa "+ Pista" para agregar.</div>'}
     </div>`;
 
+  const otrasMaquinas = maquinas.filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz").sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const htmlOtras = otrasMaquinas.map(m => {
     const clave = `${m.id}_${cat}_${ctx}`;
     const texto = presetsGuardados[clave] || obtenerPresetAuto(m.tipo, ctx);
@@ -206,34 +223,73 @@ function renderizar() {
   renderizarMicros();
 }
 
-function pedirDatosPista(pistaActual = null) {
-  const ch = parseInt(prompt("Número de pista / canal:", pistaActual ? pistaActual.ch : pistasMesa.length + 1));
-  if (!ch || ch < 1) return null;
+function abrirFormPista(idx) {
+  editandoPistaIdx = idx;
+  const mesa = maquinas.find(m => m.id === equipoMesaId) || { nombre: "ZED-24" };
+  const maxCh = obtenerMaxCanales(mesa.nombre);
+  const ocupados = pistasMesa.filter((_, i) => i !== idx).map(p => p.ch);
 
-  const fuente = prompt("Instrumento o Voz (ej. Voz, Quena, Bombo):", pistaActual ? pistaActual.fuente : "");
-  if (!fuente) return null;
+  let canalesLibres = [];
+  for (let c = 1; c <= maxCh; c++) if (!ocupados.includes(c)) canalesLibres.push(c);
+  if (canalesLibres.length === 0) return alert("Todos los canales de este equipo están ocupados.");
 
-  const listaMics = micros.map((m, i) => `${i + 1} = ${m.nombre}`).join("\n");
-  const idx = parseInt(prompt(`Elige micrófono o 0 para Línea/DI:\n0 = Línea / DI\n${listaMics}`, "1"));
-  const elegido = idx > 0 && micros[idx - 1] ? micros[idx - 1] : { nombre: "Línea / DI", opciones: "" };
+  const actual = idx !== null ? pistasMesa[idx] : { ch: canalesLibres[0], cat: "Voces", ctx: "Voz Masculina", mic: "Línea / DI", insert: false };
+  const panel = document.getElementById("formPistaMesa");
+  panel.classList.remove("hidden");
 
-  const usaInsert = confirm("¿Conectar compresor en INSERT en este canal?\n(Aceptar = Sí [Cable Y-Insert] | Cancelar = No)");
-  const conector = idx === 0 ? "LINE (TRS 1/4\")" : usaInsert ? "MIC (XLR) + INSERT (Cable Y)" : "MIC (XLR)";
+  panel.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+      <select id="pCh">${canalesLibres.map(c => `<option value="${c}" ${c === actual.ch ? 'selected' : ''}>Canal ${String(c).padStart(2, '0')}</option>`).join("")}</select>
+      <select id="pCat" onchange="actualizarSubPista()">${CATEGORIAS.map(c => `<option value="${c}" ${c === actual.cat ? 'selected' : ''}>${c}</option>`).join("")}</select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+      <select id="pCtx" onchange="actualizarPreviewInsert()"></select>
+      <select id="pMic">
+        <option value="Línea / DI" ${actual.mic === 'Línea / DI' ? 'selected' : ''}>Línea / DI (TRS)</option>
+        ${micros.map(m => `<option value="${m.nombre}" ${actual.mic === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("")}
+      </select>
+    </div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#fcd34d;margin-bottom:6px;cursor:pointer;">
+      <input type="checkbox" id="pInsert" ${actual.insert ? 'checked' : ''} onchange="actualizarPreviewInsert()"> 🎚️ Activar Compresor en Insert (Cable Y)
+    </label>
+    <div id="previewInsertConsola" class="hidden" style="font-size:0.75rem;color:#34d399;background:#090503;padding:6px;border-radius:4px;margin-bottom:8px;font-family:monospace;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:6px;">
+      <button class="btn-sec" onclick="document.getElementById('formPistaMesa').classList.add('hidden')">Cancelar</button>
+      <button class="btn-add" onclick="guardarPistaMesa()">Guardar Pista</button>
+    </div>`;
 
-  return { ch, fuente, mic: elegido.nombre, conector, phantom: elegido.opciones.includes("+48V") };
+  actualizarSubPista(actual.ctx);
+  actualizarPreviewInsert();
 }
 
-function agregarPistaMesa() {
-  const nueva = pedirDatosPista();
-  if (!nueva) return;
-  pistasMesa.push(nueva);
-  renderizar();
+function actualizarSubPista(seleccionado = null) {
+  const cat = document.getElementById("pCat").value;
+  const lista = cat === "Voces" ? VOCES : INSTRUMENTOS;
+  document.getElementById("pCtx").innerHTML = lista.map(x => `<option value="${x}" ${x === seleccionado ? 'selected' : ''}>${x}</option>`).join("");
+  actualizarPreviewInsert();
 }
 
-function editarPistaMesa(idx) {
-  const editada = pedirDatosPista(pistasMesa[idx]);
-  if (!editada) return;
-  pistasMesa[idx] = editada;
+function actualizarPreviewInsert() {
+  const chk = document.getElementById("pInsert").checked;
+  const box = document.getElementById("previewInsertConsola");
+  const ctx = document.getElementById("pCtx").value;
+  box.classList.toggle("hidden", !chk);
+  if (chk) box.innerHTML = `✅ Ajuste sugerido en Consola/Multicom: ${obtenerPresetAuto("Compresor", ctx)}`;
+}
+
+function guardarPistaMesa() {
+  const ch = parseInt(document.getElementById("pCh").value);
+  const cat = document.getElementById("pCat").value;
+  const ctx = document.getElementById("pCtx").value;
+  const mic = document.getElementById("pMic").value;
+  const insert = document.getElementById("pInsert").checked;
+
+  const objMic = micros.find(m => m.nombre === mic);
+  const conector = mic === "Línea / DI" ? "LINE (TRS 1/4\")" : insert ? "MIC (XLR) + INSERT (Cable Y)" : "MIC (XLR)";
+  const dato = { ch, cat, ctx, mic, insert, conector, phantom: Boolean(objMic?.opciones.includes("+48V")) };
+
+  if (editandoPistaIdx !== null) pistasMesa[editandoPistaIdx] = dato;
+  else pistasMesa.push(dato);
   renderizar();
 }
 

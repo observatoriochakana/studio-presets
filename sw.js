@@ -1,4 +1,4 @@
-const CACHE = "studiorack-v8";
+const CACHE = "studiorack-v9";
 const ARCHIVOS = ["./", "./index.html", "./app.js", "./fondo.jpg", "./manifest.json"];
 
 self.addEventListener("install", e => {
