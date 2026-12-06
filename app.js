@@ -43,7 +43,7 @@ function actualizarContextos() {
 function crearGrafico(tipo, ctx) {
   if (tipo !== "Ecualizador") return "";
   const esGrave = ctx.includes("Grave") || ctx.includes("Drone");
-  const alturas = esGrave ? [25, 85, 70, 40, 30, 50, 65, 70, 50] :;
+    const alturas = esGrave ? Array.of(25, 85, 70, 40, 30, 50, 65, 70, 50) : Array.of(20, 30, 45, 35, 60, 80, 75, 85, 65);
   return `<div class="eq-bars">${alturas.map(h => `<div class="eq-col"><div class="eq-fill" style="height:${h}%"></div></div>`).join("")}</div>`;
 }
 
