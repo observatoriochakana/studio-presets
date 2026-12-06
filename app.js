@@ -196,23 +196,49 @@ function renderizar() {
 
   const otrasMaquinas = maquinas.filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz").sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const pistasConComp = pistasMesa.filter(p => p.insert).sort((a, b) => a.ch - b.ch).slice(0, 4);
+  const pistasConFx = pistasMesa.filter(p => p.fx).sort((a, b) => a.ch - b.ch);
+
+  function obtenerRutaConexion(m) {
+    if (m.tipo === "Compresor") {
+      return `🔌 <b>Conexión:</b> Jack <b>INSERT</b> de canales (${pistasConComp.map(p => 'CH' + p.ch).join(', ') || 'ninguno'}) en <b>${mesaActiva.nombre}</b> → Cables Y-TRS hacia IN/OUT de <b>${m.nombre}</b>.`;
+    }
+    if (m.tipo === "Multiefectos") {
+      return `🔌 <b>Conexión:</b> Salida <b>AUX / FX SEND</b> (TRS) de <b>${mesaActiva.nombre}</b> → Input L (Mono) de <b>${m.nombre}</b> | Output L/R → Stereo Return / Canales L-R.`;
+    }
+    if (m.tipo === "Ecualizador") {
+      return `🔌 <b>Conexión General (Master):</b> Salida <b>MAIN OUT L/R</b> (XLR/TRS) de <b>${mesaActiva.nombre}</b> → Input CH 1 & CH 2 de <b>${m.nombre}</b> → Output CH 1 & CH 2 hacia Monitores / PA / Grabador.`;
+    }
+    return `🔌 <b>Conexión:</b> Envío Bus / Subgrupo de <b>${mesaActiva.nombre}</b> → Input L/R de <b>${m.nombre}</b> → Retorno de línea.`;
+  }
 
   const htmlOtras = otrasMaquinas.map(m => {
     const clave = `${m.id}_${cat}_${ctx}`;
     const texto = presetsGuardados[clave] || obtenerPresetAuto(m.tipo, ctx);
     const colorLed = presetsGuardados[clave] ? "#fbbf24" : "#10b981";
     const totalCh = obtenerCanalesEquipo(m);
-    const usadosCh = m.tipo === "Compresor" ? pistasConComp.length : 0;
+    const usadosCh = m.tipo === "Compresor" ? pistasConComp.length
+      : m.tipo === "Ecualizador" ? 2
+      : (m.tipo === "Multiefectos" && pistasConFx.length > 0) ? 2 : 0;
     const libresCh = Math.max(0, totalCh - usadosCh);
 
     const bloqueComp = m.tipo === "Compresor" ? `
       <div style="margin-top:8px;border-top:1px solid #5c280b;padding-top:6px;">
-        <div style="font-size:0.75rem;color:#fcd34d;margin-bottom:4px;">🎚️ Pistas conectadas por Insert (${usadosCh}/${totalCh} ocupados • ${libresCh} libres):</div>
+        <div style="font-size:0.75rem;color:#fcd34d;margin-bottom:4px;">🎚️ Pistas en Insert (${usadosCh}/${totalCh} ocupados):</div>
         ${pistasConComp.length ? pistasConComp.map((p, i) => `
           <div style="background:#0c0603;border:1px solid #451a03;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:0.75rem;">
             <strong style="color:#22d3ee;">IN ${i + 1} ← CH ${String(p.ch).padStart(2, '0')} (${p.ctx})</strong>
             <div style="color:#34d399;font-family:monospace;">${obtenerPresetAuto("Compresor", p.ctx)}</div>
-          </div>`).join("") : '<div style="font-size:0.74rem;color:#a1a1aa;font-style:italic;">Ninguna pista tiene Insert activado en la Consola.</div>'}
+          </div>`).join("") : '<div style="font-size:0.74rem;color:#a1a1aa;font-style:italic;">Activa "Compresor en Insert" en las pistas de la Consola.</div>'}
+      </div>` : "";
+
+    const bloqueFx = m.tipo === "Multiefectos" ? `
+      <div style="margin-top:8px;border-top:1px solid #5c280b;padding-top:6px;">
+        <div style="font-size:0.75rem;color:#22d3ee;margin-bottom:4px;">✨ Pistas enviadas por AUX / FX (${pistasConFx.length}):</div>
+        ${pistasConFx.length ? pistasConFx.map(p => `
+          <div style="background:#0c0603;border:1px solid #451a03;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:0.75rem;">
+            <strong style="color:#fcd34d;">AUX SEND ← CH ${String(p.ch).padStart(2, '0')} (${p.ctx})</strong>
+            <div style="color:#34d399;font-family:monospace;">${obtenerPresetAuto("Multiefectos", p.ctx)}</div>
+          </div>`).join("") : '<div style="font-size:0.74rem;color:#a1a1aa;font-style:italic;">Activa "Enviar a Multiefectos" en las pistas de la Consola.</div>'}
       </div>` : "";
 
     return `
@@ -230,9 +256,13 @@ function renderizar() {
             <button style="color:#f87171" onclick="quitarMaquina(${m.id})">Quitar</button>
           </div>
         </div>
+        <div style="font-size:0.75rem;color:#e7e5e4;background:#1a0d06;border-left:3px solid #22d3ee;padding:6px 8px;border-radius:4px;margin-bottom:8px;">
+          ${obtenerRutaConexion(m)}
+        </div>
         <div class="preset-box">${texto}</div>
         ${crearGrafico(m.tipo, ctx)}
         ${bloqueComp}
+        ${bloqueFx}
       </div>`;
   }).join("");
 
@@ -240,11 +270,10 @@ function renderizar() {
   renderizarMicros();
 }
 
-
 function abrirFormPista(idx) {
   editandoPistaIdx = idx;
   const mesa = maquinas.find(m => m.id === equipoMesaId) || { nombre: "ZED-24" };
-  const maxCh = obtenerMaxCanales(mesa.nombre);
+  const maxCh = obtenerCanalesEquipo(mesa);
   const otrasPistas = pistasMesa.filter((_, i) => i !== idx);
   const ocupados = otrasPistas.map(p => p.ch);
 
@@ -265,10 +294,9 @@ function abrirFormPista(idx) {
   const insertsOcupados = otrasPistas.filter(p => p.insert).length;
   const compLleno = insertsOcupados >= 4;
 
-  const actual = idx !== null ? pistasMesa[idx] : { ch: canalesLibres[0], cat: "Voces", ctx: "Voz Masculina", mic: micsDisponibles[0]?.nombre || "Línea / DI", insert: false };
+  const actual = idx !== null ? pistasMesa[idx] : { ch: canalesLibres[0], cat: "Voces", ctx: "Voz Masculina", mic: micsDisponibles[0]?.nombre || "Línea / DI", insert: false, fx: false };
   const panel = document.getElementById("formPistaMesa");
   panel.classList.remove("hidden");
-
   window._micsFormCache = micsDisponibles;
 
   panel.innerHTML = `
@@ -280,10 +308,16 @@ function abrirFormPista(idx) {
       <select id="pCtx" onchange="actualizarPreviewInsert()"></select>
       <select id="pMic"></select>
     </div>
-    <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:${compLleno ? '#71717a' : '#fcd34d'};margin-bottom:6px;cursor:${compLleno ? 'not-allowed' : 'pointer'};">
-      <input type="checkbox" id="pInsert" ${actual.insert ? 'checked' : ''} ${compLleno ? 'disabled' : ''} onchange="actualizarPreviewInsert()">
-      🎚️ ${compLleno ? 'Multicom Pro lleno (4/4 canales ocupados)' : `Activar Compresor en Insert (${insertsOcupados}/4 usados)`}
-    </label>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;">
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:${compLleno ? '#71717a' : '#fcd34d'};cursor:${compLleno ? 'not-allowed' : 'pointer'};">
+        <input type="checkbox" id="pInsert" ${actual.insert ? 'checked' : ''} ${compLleno ? 'disabled' : ''} onchange="actualizarPreviewInsert()">
+        🎚️ ${compLleno ? 'Multicom Pro lleno (4/4 canales ocupados)' : `Compresor en Insert (${insertsOcupados}/4 usados)`}
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#22d3ee;cursor:pointer;">
+        <input type="checkbox" id="pFx" ${actual.fx ? 'checked' : ''} onchange="actualizarPreviewInsert()">
+        ✨ Enviar a Multiefectos (AUX / FX Send)
+      </label>
+    </div>
     <div id="previewInsertConsola" class="hidden" style="font-size:0.75rem;color:#34d399;background:#090503;padding:6px;border-radius:4px;margin-bottom:8px;font-family:monospace;"></div>
     <div style="display:flex;justify-content:flex-end;gap:6px;">
       <button class="btn-sec" onclick="document.getElementById('formPistaMesa').classList.add('hidden')">Cancelar</button>
@@ -294,39 +328,16 @@ function abrirFormPista(idx) {
   actualizarPreviewInsert();
 }
 
-function actualizarSubPista(ctxSel = null, micSel = null) {
-  const cat = document.getElementById("pCat").value;
-  const lista = cat === "Voces" ? VOCES : cat === "Étnicos" ? INSTRUMENTOS_ETNICOS : INSTRUMENTOS_TRAD;
-  document.getElementById("pCtx").innerHTML = lista.map(x => `<option value="${x}" ${x === ctxSel ? 'selected' : ''}>${x}</option>`).join("");
-
-  const opLinea = cat === "Voces" ? "" : `<option value="Línea / DI" ${micSel === 'Línea / DI' ? 'selected' : ''}>Línea / DI (TRS)</option>`;
-  const opMics = (window._micsFormCache || []).map(m => `<option value="${m.nombre}" ${micSel === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("");
-  document.getElementById("pMic").innerHTML = opLinea + opMics;
-
-  actualizarPreviewInsert();
-}
-
 function actualizarPreviewInsert() {
-  const chk = document.getElementById("pInsert").checked;
+  const chkIns = document.getElementById("pInsert").checked;
+  const chkFx = document.getElementById("pFx").checked;
   const box = document.getElementById("previewInsertConsola");
   const ctx = document.getElementById("pCtx").value;
-  box.classList.toggle("hidden", !chk);
-  if (chk) box.innerHTML = `✅ Ajuste sugerido en Multicom Pro: ${obtenerPresetAuto("Compresor", ctx)}`;
-}
-
-function actualizarSubPista(seleccionado = null) {
-  const cat = document.getElementById("pCat").value;
-  const lista = cat === "Voces" ? VOCES : INSTRUMENTOS;
-  document.getElementById("pCtx").innerHTML = lista.map(x => `<option value="${x}" ${x === seleccionado ? 'selected' : ''}>${x}</option>`).join("");
-  actualizarPreviewInsert();
-}
-
-function actualizarPreviewInsert() {
-  const chk = document.getElementById("pInsert").checked;
-  const box = document.getElementById("previewInsertConsola");
-  const ctx = document.getElementById("pCtx").value;
-  box.classList.toggle("hidden", !chk);
-  if (chk) box.innerHTML = `✅ Ajuste sugerido en Consola/Multicom: ${obtenerPresetAuto("Compresor", ctx)}`;
+  box.classList.toggle("hidden", !chkIns && !chkFx);
+  let msgs = [];
+  if (chkIns) msgs.push(`🎚️ Insert: ${obtenerPresetAuto("Compresor", ctx)}`);
+  if (chkFx) msgs.push(`✨ AUX FX: ${obtenerPresetAuto("Multiefectos", ctx)}`);
+  box.innerHTML = msgs.join("<br>");
 }
 
 function guardarPistaMesa() {
@@ -335,18 +346,53 @@ function guardarPistaMesa() {
   const ctx = document.getElementById("pCtx").value;
   const mic = document.getElementById("pMic").value;
   const insert = document.getElementById("pInsert").checked;
+  const fx = document.getElementById("pFx").checked;
 
   const objMic = micros.find(m => m.nombre === mic);
   const conector = mic === "Línea / DI" ? "LINE (TRS 1/4\")" : insert ? "MIC (XLR) + INSERT (Cable Y)" : "MIC (XLR)";
-  const dato = { ch, cat, ctx, mic, insert, conector, phantom: Boolean(objMic?.opciones.includes("+48V")) };
+  const dato = { ch, cat, ctx, mic, insert, fx, conector, phantom: Boolean(objMic?.opciones.includes("+48V")) };
 
   if (editandoPistaIdx !== null) pistasMesa[editandoPistaIdx] = dato;
   else pistasMesa.push(dato);
   renderizar();
 }
 
+
 function quitarPistaMesa(idx) {
   pistasMesa.splice(idx, 1);
+  renderizar();
+}
+
+function editarPreset(id, cat, ctx) {
+  const clave = `${id}_${cat}_${ctx}`;
+  const nuevo = prompt(`Preset para ${cat} - ${ctx}:\n(Vacío = automático)`, presetsGuardados[clave] || "");
+  if (nuevo === null) return;
+  if (nuevo.trim() === "") delete presetsGuardados[clave];
+  else presetsGuardados[clave] = nuevo.trim();
+  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
+  renderizar();
+}
+
+function agregarMaquina() {
+  const nombre = prompt("Nombre y modelo de la máquina (ej. dbx 266xs, Lexicon MX400, Behringer UMC1820):");
+  if (!nombre || !nombre.trim()) return;
+  const n = nombre.toLowerCase();
+  let tipo = "";
+  if (n.includes("eq") || n.includes("graph") || n.includes("band") || n.includes("fbq")) tipo = "Ecualizador";
+  else if (n.includes("comp") || n.includes("dbx") || n.includes("266") || n.includes("166") || n.includes("limit") || n.includes("gate")) tipo = "Compresor";
+  else if (n.includes("fx") || n.includes("verb") || n.includes("delay") || n.includes("lexicon") || n.includes("tc ") || n.includes("midiverb")) tipo = "Multiefectos";
+  else if (n.includes("interfaz") || n.includes("umc") || n.includes("tascam") || n.includes("focusrite") || n.includes("2x2")) tipo = "Interfaz";
+  else if (n.includes("mix") || n.includes("consol") || n.includes("allen") || n.includes("mackie") || n.includes("soundcraft") || n.includes("zed")) tipo = "Consola";
+  else {
+    const op = prompt("Elige el tipo (solo el número):\n1 = Multiefectos\n2 = Compresor\n3 = Ecualizador\n4 = Consola / Interfaz", "1");
+    tipo = { "1": "Multiefectos", "2": "Compresor", "3": "Ecualizador", "4": "Consola" }[op] || "Multiefectos";
+  }
+  maquinas.push({ id: Date.now(), nombre: nombre.trim(), tipo });
+  renderizar();
+}
+
+function quitarMaquina(id) {
+  maquinas = maquinas.filter(m => m.id !== id);
   renderizar();
 }
 
