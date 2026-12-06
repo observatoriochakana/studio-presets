@@ -8,69 +8,76 @@
   <link rel="apple-touch-icon" href="https://flaticon.com">
   <title>StudioRack Pro - Sonido Chakana</title>
   <style>
-
-    body {
-      background-color: #2c180c;
-      background-image:
-        linear-gradient(rgba(18, 9, 4, 0.32), rgba(18, 9, 4, 0.42)),
-        url("fondo.jpg");
-      background-size: cover;
-      background-position: center;
-      background-attachment: fixed;
-      color: #fef3c7;
-      font-family: system-ui, sans-serif;
-      max-width: 850px;
-      margin: 0 auto;
-      padding: 16px;
-      min-height: 100vh;
-    }
-
-    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #78350f; padding-bottom: 14px; margin-bottom: 20px; }
-    h1 { color: #fbbf24; font-size: 1.3rem; margin: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
-    .btn-add { background: linear-gradient(180deg, #f59e0b, #b45309); color: #1c0d04; font-weight: bold; border: 1px solid #fcd34d; padding: 8px 14px; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
-    .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
-    select { background: #1e1008; color: #fef3c7; border: 1px solid #92400e; padding: 10px; border-radius: 6px; font-size: 1rem; width: 100%; }
-    .card { background: rgba(24, 12, 6, 0.76); backdrop-filter: blur(5px); border: 2px solid #92400e; border-radius: 10px; padding: 14px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
+    body { background: linear-gradient(rgba(18,9,4,0.34), rgba(18,9,4,0.44)), url("fondo.jpg") center/cover fixed #2c180c; color: #fef3c7; font-family: system-ui, sans-serif; max-width: 850px; margin: 0 auto; padding: 14px; min-height: 100vh; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #78350f; padding-bottom: 12px; margin-bottom: 14px; }
+    h1 { color: #fbbf24; font-size: 1.2rem; margin: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.7); }
+    .btn-add { background: linear-gradient(180deg, #f59e0b, #b45309); color: #1c0d04; font-weight: bold; border: 1px solid #fcd34d; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+    .btn-sec { background: #27150a; color: #fef3c7; border: 1px solid #78350f; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+    .tab { background: rgba(24,12,6,0.8); color: #a1a1aa; border: 1px solid #5c280b; padding: 9px 4px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.82rem; }
+    .tab.active { background: #78350f; color: #fef3c7; border-color: #fbbf24; }
+    .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    select, input[type="text"], input[type="number"] { background: #1e1008; color: #fef3c7; border: 1px solid #92400e; padding: 9px; border-radius: 6px; font-size: 0.95rem; width: 100%; box-sizing: border-box; }
+    .card { background: rgba(24,12,6,0.78); backdrop-filter: blur(5px); border: 2px solid #92400e; border-radius: 10px; padding: 13px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
     .card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #5c280b; padding-bottom: 8px; margin-bottom: 10px; }
-    .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; box-shadow: 0 0 6px currentColor; }
-    .tipo { font-size: 0.7rem; text-transform: uppercase; color: #22d3ee; letter-spacing: 0.5px; display: block; }
-    .nombre { font-size: 1.05rem; font-weight: bold; color: #fef3c7; }
-    .acciones button { background: none; border: none; cursor: pointer; font-size: 0.85rem; margin-left: 10px; }
-    .preset-box { background: #120904; color: #34d399; font-family: monospace; padding: 12px; border-radius: 6px; border: 1px solid #5c280b; font-size: 0.9rem; }
+    .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+    .tipo { font-size: 0.68rem; text-transform: uppercase; color: #22d3ee; display: block; }
+    .nombre { font-size: 1rem; font-weight: bold; }
+    .acciones button { background: none; border: none; cursor: pointer; font-size: 0.82rem; margin-left: 8px; }
+    .preset-box { background: #120904; color: #34d399; font-family: monospace; padding: 10px; border-radius: 6px; border: 1px solid #5c280b; font-size: 0.88rem; }
     .eq-wrap { background: #120904; border: 1px solid #5c280b; border-radius: 6px; padding: 10px 8px 6px; margin-top: 10px; position: relative; }
     .eq-zero { position: absolute; left: 8px; right: 8px; top: 32px; border-top: 1px dashed #78350f; pointer-events: none; }
-    .eq-bars { display: flex; align-items: flex-end; gap: 3px; height: 48px; position: relative; z-index: 1; }
+    .eq-bars { display: flex; align-items: flex-end; gap: 3px; height: 46px; position: relative; z-index: 1; }
     .eq-col { flex: 1; background: #29150a; height: 100%; display: flex; align-items: flex-end; border-radius: 2px; border: 1px solid #451a03; }
     .eq-fill { width: 100%; background: linear-gradient(to top, #b45309, #fbbf24); border-radius: 1px; }
+    .hidden { display: none; }
     @media (max-width: 600px) { .filtros { grid-template-columns: 1fr; } }
   </style>
 </head>
-
 <body>
   <header>
     <h1>🎛️ StudioRack Pro</h1>
-    <div style="display:flex;gap:8px;align-items:center">
-      <button onclick="exportarRespaldo()" style="background:#27272a;color:#e4e4e7;border:1px solid #3f3f46;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:0.85rem" title="Guardar respaldo">💾</button>
-      <button onclick="document.getElementById('inputImportar').click()" style="background:#27272a;color:#e4e4e7;border:1px solid #3f3f46;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:0.85rem" title="Cargar respaldo">📂</button>
-      <input type="file" id="inputImportar" accept=".json" style="display:none" onchange="importarRespaldo(event)">
-      <button class="btn-add" onclick="agregarMaquina()">+ Máquina</button>
+    <div style="display:flex;gap:6px;">
+      <button class="btn-sec" onclick="exportarRespaldo()" title="Guardar respaldo">💾</button>
+      <button class="btn-sec" onclick="document.getElementById('inputImportar').click()" title="Cargar respaldo">📂</button>
+      <input type="file" id="inputImportar" accept=".json" class="hidden" onchange="importarRespaldo(event)">
     </div>
   </header>
 
-  <div class="filtros">
+  <nav class="tabs">
+    <button id="tabRacks" class="tab active" onclick="cambiarVista('racks')">🎛️ Racks</button>
+    <button id="tabMicros" class="tab" onclick="cambiarVista('micros')">🎙️ Microfonía</button>
+    <button id="tabPatch" class="tab" onclick="cambiarVista('patch')">📋 Patch List</button>
+  </nav>
+
+  <div id="barraFiltros" class="filtros">
     <select id="filtroCat" onchange="actualizarContextos()"></select>
     <select id="filtroCtx" onchange="renderizar()"></select>
   </div>
-  <div id="listaMaquinas"></div>
 
-    <section style="margin-top:32px; border-top:2px solid #27272a; padding-top:20px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-      <h2 style="color:#f59e0b; font-size:1.2rem; margin:0;">🎙️ Microfonía</h2>
+  <section id="vistaRacks">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <span style="font-size:0.85rem;color:#fcd34d;">Equipos de Proceso</span>
+      <button class="btn-add" onclick="agregarMaquina()">+ Máquina</button>
+    </div>
+    <div id="listaMaquinas"></div>
+  </section>
+
+  <section id="vistaMicros" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+      <label style="font-size:0.82rem;color:#22d3ee;display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input type="checkbox" id="chkIdeales" onchange="renderizarMicros()"> ✨ Solo ideales para este contexto
+      </label>
       <button class="btn-add" onclick="agregarMic()">+ Micrófono</button>
     </div>
     <div id="seccionMicrofonia"></div>
   </section>
 
+  <section id="vistaPatch" class="hidden">
+    <div id="contenidoPatch"></div>
+  </section>
+
   <script src="app.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');</script>
 </body>
 </html>

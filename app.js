@@ -42,7 +42,45 @@ function obtenerPresetAuto(tipo, ctx) {
     : "Gain +25dB | HPF ON (100Hz) | EQ Mid-Sweep 2.5kHz (+2dB)";
 }
 
+let bpmActual = 100;
+let ultimoTap = 0;
+
+function calcularTiemposBPM(bpm) {
+  const negra = Math.round(60000 / bpm);
+  const corcheaPuntillo = Math.round(negra * 0.75);
+  const preDelay = Math.round(negra / 16);
+  return `⏱️ 1/4: <b>${negra}ms</b> | 3/16: <b>${corcheaPuntillo}ms</b> | Pre-Delay: <b>${preDelay}ms</b>`;
+}
+
+function cambiarBPM(val) {
+  bpmActual = Math.max(40, Math.min(240, parseInt(val) || 100));
+  const el = document.getElementById("resultadoBPM");
+  if (el) el.innerHTML = calcularTiemposBPM(bpmActual);
+}
+
+function tapTempo() {
+  const ahora = Date.now();
+  if (ultimoTap && (ahora - ultimoTap) < 2000) {
+    const nuevoBpm = Math.round(60000 / (ahora - ultimoTap));
+    const input = document.getElementById("inputBPM");
+    if (input) input.value = nuevoBpm;
+    cambiarBPM(nuevoBpm);
+  }
+  ultimoTap = ahora;
+}
+
 function crearGrafico(tipo, ctx) {
+  if (tipo === "Multiefectos") {
+    return `
+      <div style="background:#120904;border:1px solid #5c280b;border-radius:6px;padding:8px;margin-top:8px;font-size:0.78rem;">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+          <span style="color:#fcd34d;">🥁 BPM:</span>
+          <input id="inputBPM" type="number" value="${bpmActual}" oninput="cambiarBPM(this.value)" style="width:65px;padding:4px;font-size:0.85rem;">
+          <button onclick="tapTempo()" class="btn-sec" style="padding:4px 10px;font-size:0.78rem;">👆 TAP</button>
+        </div>
+        <div id="resultadoBPM" style="color:#22d3ee;font-family:monospace;">${calcularTiemposBPM(bpmActual)}</div>
+      </div>`;
+  }
   if (tipo !== "Ecualizador") return "";
   const alturas = CURVAS_EQ[ctx]?.b || Array(31).fill(50);
   const barras = alturas.map(h => `<div class="eq-col"><div class="eq-fill" style="height:${h}%"></div></div>`).join("");
@@ -53,7 +91,16 @@ function crearGrafico(tipo, ctx) {
       <div style="display:flex;justify-content:space-between;font-size:9px;color:#71717a;font-family:monospace;margin-top:6px;">
         <span>20Hz</span><span>63Hz</span><span>160Hz</span><span>400Hz</span><span>1kHz</span><span>2.5k</span><span>6.3k</span><span>20kHz</span>
       </div>
-    </div>`;
+    </div>
+    <details style="margin-top:8px;font-size:0.78rem;color:#fcd34d;background:#120904;border:1px solid #5c280b;border-radius:6px;padding:6px 8px;cursor:pointer;">
+      <summary>🚨 Guía Rápida Anti-Acople / Limpieza (31 Bandas)</summary>
+      <div style="color:#d6d3d1;margin-top:6px;line-height:1.45;">
+        • <b>Zumbido / Acople grave (Bombo/Guitarra):</b> Bajar <b>100Hz - 160Hz</b><br>
+        • <b>Sonido encajonado / Barro:</b> Atenuar <b>315Hz - 500Hz</b><br>
+        • <b>Chillido de flauta o voz nasal:</b> Cortar <b>2.5kHz - 3.15kHz</b><br>
+        • <b>Silbido agudo de condensador:</b> Bajar <b>6.3kHz - 8kHz</b>
+      </div>
+    </details>`;
 }
 
 function iniciarFiltros() {
@@ -222,18 +269,41 @@ function obtenerAjusteMic(m, ctx) {
   return `⚙️ CONFIG: ${m.opciones} | ${esFuerte ? "Alejar 25cm" : "Cercano 10-15cm"}`;
 }
 
+let patchList = JSON.parse(localStorage.getItem("miPatchZED24")) || [];
+
+function cambiarVista(vista) {
+  ["Racks", "Micros", "Patch"].forEach(v => {
+    document.getElementById("vista" + v).classList.toggle("hidden", v.toLowerCase() !== vista);
+    document.getElementById("tab" + v).classList.toggle("active", v.toLowerCase() === vista);
+  });
+  document.getElementById("barraFiltros").classList.toggle("hidden", vista === "patch");
+  if (vista === "patch") renderizarPatch();
+}
+
+function esMicIdeal(m, ctx) {
+  const u = (m.usos + " " + m.nombre).toLowerCase();
+  if (ctx.includes("Voz")) return u.includes("voz") || u.includes("coro") || u.includes("locución");
+  if (ctx.includes("Flauta")) return u.includes("viento") || u.includes("flauta") || u.includes("ambiente");
+  if (ctx.includes("Cuerda")) return u.includes("cuerda") || u.includes("guitarra") || u.includes("ambiente");
+  if (ctx.includes("Teclado")) return u.includes("amplificador") || u.includes("ambiente") || u.includes("c2");
+  if (ctx.includes("Percusión Grave") || ctx.includes("Drone")) return u.includes("bombo") || u.includes("grave") || u.includes("toms");
+  if (ctx.includes("Percusión Aguda") || ctx.includes("Metálico")) return u.includes("caja") || u.includes("platos") || u.includes("percusión") || u.includes("metal");
+  return true;
+}
+
 function renderizarMicros() {
   localStorage.setItem("misMicros", JSON.stringify(micros));
   const cat = document.getElementById("filtroCat")?.value || "Voces";
   const ctx = document.getElementById("filtroCtx")?.value || "Voz Masculina";
+  const soloIdeales = document.getElementById("chkIdeales")?.checked;
   const grupos = ["Condensador (Estudio)", "Dinámico (Concierto)"];
-  
+
   document.getElementById("seccionMicrofonia").innerHTML = grupos.map(g => {
-    const lista = micros
-      .filter(m => m.cat === g)
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    let lista = micros.filter(m => m.cat === g).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    if (soloIdeales) lista = lista.filter(m => esMicIdeal(m, ctx));
+    if (lista.length === 0) return "";
     return `
-      <h3 style="color:#a1a1aa; font-size:0.85rem; text-transform:uppercase; letter-spacing:1px; margin:16px 0 8px;">${g}</h3>
+      <h3 style="color:#fcd34d; font-size:0.82rem; text-transform:uppercase; letter-spacing:1px; margin:14px 0 8px;">${g}</h3>
       ${lista.map(m => {
         const clave = `mic_${m.id}_${cat}_${ctx}`;
         const texto = presetsGuardados[clave] || obtenerAjusteMic(m, ctx);
@@ -241,24 +311,24 @@ function renderizarMicros() {
         return `
         <div class="card" style="padding:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:#f4f4f5; font-size:0.95rem;">${m.nombre}</strong>
+            <strong style="color:#fef3c7; font-size:0.95rem;">${m.nombre}</strong>
             <div>
-              <button onclick="editarMic(${m.id}, '${cat}', '${ctx}')" style="background:none; border:none; color:#fbbf24; cursor:pointer; font-size:0.8rem; margin-right:8px;">✏️ Editar</button>
+              <button onclick="editarMic(${m.id}, '${cat}', '${ctx}')" style="background:none; border:none; color:#fbbf24; cursor:pointer; font-size:0.8rem; margin-right:6px;">✏️ Editar</button>
               <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
             </div>
           </div>
-          <div style="font-size:0.8rem; color:#a1a1aa; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
-          <div style="font-size:0.78rem; color:${colorTexto}; background:#09090b; border:1px solid #27272a; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
+          <div style="font-size:0.78rem; color:#d6d3d1; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
+          <div style="font-size:0.78rem; color:${colorTexto}; background:#120904; border:1px solid #5c280b; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
             ${texto}
           </div>
         </div>`;
       }).join("")}`;
-  }).join("");
+  }).join("") || `<p style="text-align:center;color:#a1a1aa;font-size:0.9rem;">No hay micrófonos marcados como ideales para este contexto. Desmarca el filtro para ver todos.</p>`;
 }
 
 function editarMic(id, cat, ctx) {
   const clave = `mic_${id}_${cat}_${ctx}`;
-  const nuevo = prompt(`Nota o ajuste para este micrófono en ${cat} - ${ctx}:\n(Déjalo vacío para volver al automático)`, presetsGuardados[clave] || "");
+  const nuevo = prompt(`Nota para ${cat} - ${ctx}:\n(Vacío = automático)`, presetsGuardados[clave] || "");
   if (nuevo === null) return;
   if (nuevo.trim() === "") delete presetsGuardados[clave];
   else presetsGuardados[clave] = nuevo.trim();
@@ -271,12 +341,85 @@ function quitarMic(id) {
   renderizarMicros();
 }
 
-renderizarMicros();
+let escenasPatch = JSON.parse(localStorage.getItem("misEscenasPatch")) || {};
 
-iniciarFiltros();
+function renderizarPatch() {
+  localStorage.setItem("miPatchZED24", JSON.stringify(patchList));
+  localStorage.setItem("misEscenasPatch", JSON.stringify(escenasPatch));
+
+  const nombresEscenas = Object.keys(escenasPatch);
+  const selectorEscenas = nombresEscenas.length > 0
+    ? `<select onchange="cargarEscena(this.value)" style="margin-bottom:10px;font-size:0.85rem;">
+         <option value="">📂 Cargar escena guardada (${nombresEscenas.length})...</option>
+         ${nombresEscenas.map(n => `<option value="${n}">${n}</option>`).join("")}
+       </select>` : "";
+
+  const filas = patchList.sort((a, b) => a.ch - b.ch).map((p, idx) => `
+    <div class="card" style="padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="font-size:0.88rem;">
+        <strong style="color:#22d3ee;">CH ${String(p.ch).padStart(2, '0')}</strong> • <b>${p.fuente}</b>
+        <div style="font-size:0.78rem;color:#34d399;font-family:monospace;">🎙️ ${p.mic} ${p.phantom ? '| ⚡+48V' : ''}</div>
+      </div>
+      <button onclick="quitarCanalPatch(${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;">✖</button>
+    </div>`).join("");
+
+  document.getElementById("contenidoPatch").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;flex-wrap:wrap;">
+      <span style="font-size:0.85rem;color:#fcd34d;">Consola ZED-24</span>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button class="btn-sec" onclick="guardarEscena()">💾 Escena</button>
+        <button class="btn-sec" onclick="copiarPatchWhatsApp()">📲 Rider</button>
+        <button class="btn-add" onclick="agregarCanalPatch()">+ Canal</button>
+      </div>
+    </div>
+    ${selectorEscenas}
+    ${filas || '<p style="text-align:center;color:#a1a1aa;font-size:0.88rem;">Agrega canales o carga una escena guardada.</p>'}`;
+}
+
+function guardarEscena() {
+  if (patchList.length === 0) return alert("Agrega al menos un canal antes de guardar la escena.");
+  const nombre = prompt("Nombre de la escena (ej. Concierto Banda Andina, Grabación Voz):");
+  if (!nombre || !nombre.trim()) return;
+  escenasPatch[nombre.trim()] = JSON.parse(JSON.stringify(patchList));
+  renderizarPatch();
+  alert(`✅ Escena "${nombre.trim()}" guardada`);
+}
+
+function cargarEscena(nombre) {
+  if (!nombre || !escenasPatch[nombre]) return;
+  patchList = JSON.parse(JSON.stringify(escenasPatch[nombre]));
+  renderizarPatch();
+}
+
+function agregarCanalPatch() {
+  const ch = parseInt(prompt("Número de canal en consola (1 a 24):", patchList.length + 1));
+  if (!ch || ch < 1 || ch > 24) return;
+  const fuente = prompt("Instrumento o Voz (ej. Voz Principal, Bombo, Quena):");
+  if (!fuente) return;
+  const listaMics = micros.map((m, i) => `${i + 1} = ${m.nombre}`).join("\n");
+  const idx = parseInt(prompt(`Elige micrófono o 0 para Línea/DI:\n0 = Línea / DI\n${listaMics}`, "1"));
+  const elegido = idx > 0 && micros[idx - 1] ? micros[idx - 1] : { nombre: "Línea / DI", opciones: "" };
+  patchList.push({ ch, fuente, mic: elegido.nombre, phantom: elegido.opciones.includes("+48V") });
+  renderizarPatch();
+}
+
+function quitarCanalPatch(idx) {
+  patchList.splice(idx, 1);
+  renderizarPatch();
+}
+
+function copiarPatchWhatsApp() {
+  if (patchList.length === 0) return alert("El Patch List está vacío.");
+  const texto = "🎛️ *PATCH LIST - SONIDO CHAKANA (ZED-24)*\n\n" +
+    patchList.sort((a, b) => a.ch - b.ch).map(p =>
+      `• *CH ${String(p.ch).padStart(2, '0')}:* ${p.fuente} → _${p.mic}_ ${p.phantom ? '[+48V]' : ''}`
+    ).join("\n");
+  navigator.clipboard.writeText(texto);
+  alert("✅ Rider técnico copiado. ¡Pégalo directo en WhatsApp!");
+}
 
 function exportarRespaldo() {
-  const datos = JSON.stringify({ maquinas, presetsGuardados, micros }, null, 2);
+  const datos = JSON.stringify({ maquinas, presetsGuardados, micros, patchList }, null, 2);
   const blob = new Blob([datos], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -294,12 +437,13 @@ function importarRespaldo(evento) {
       if (d.maquinas) maquinas = d.maquinas;
       if (d.presetsGuardados) presetsGuardados = d.presetsGuardados;
       if (d.micros) micros = d.micros;
+      if (d.patchList) patchList = d.patchList;
       renderizar();
-      renderizarMicros();
+      renderizarPatch();
       alert("✅ Respaldo completo restaurado");
-    } catch {
-      alert("❌ Archivo no válido");
-    }
+    } catch { alert("❌ Archivo no válido"); }
   };
   lector.readAsText(archivo);
 }
+
+iniciarFiltros();
