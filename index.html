@@ -30,6 +30,16 @@
     .eq-bars { display: flex; align-items: flex-end; gap: 3px; height: 46px; position: relative; z-index: 1; }
     .eq-col { flex: 1; background: #29150a; height: 100%; display: flex; align-items: flex-end; border-radius: 2px; border: 1px solid #451a03; }
     .eq-fill { width: 100%; background: linear-gradient(to top, #b45309, #fbbf24); border-radius: 1px; }
+        .pistas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+    .strip { background: linear-gradient(180deg, #241309, #140a05); border: 2px solid #78350f; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .jacks { display: flex; justify-content: space-around; background: #0c0603; border: 1px solid #451a03; border-radius: 6px; padding: 6px 2px; }
+    .jack { text-align: center; font-size: 9px; color: #57534e; font-weight: bold; }
+    .jack-hole { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #44403c; margin: 0 auto 3px; background: #000; display: flex; align-items: center; justify-content: center; font-size: 8px; }
+    .jack.on { color: #34d399; }
+    .jack.on .jack-hole { border-color: #10b981; box-shadow: 0 0 8px #10b981; background: #064e3b; color: #fff; }
+    .jack.ins.on { color: #fbbf24; }
+    .jack.ins.on .jack-hole { border-color: #f59e0b; box-shadow: 0 0 8px #f59e0b; background: #78350f; color: #fff; }
+    .strip select { font-size: 0.75rem; padding: 5px; }
     .hidden { display: none; }
     @media (max-width: 600px) { .filtros { grid-template-columns: 1fr; } }
   </style>
@@ -43,6 +53,10 @@
       <input type="file" id="inputImportar" accept=".json" class="hidden" onchange="importarRespaldo(event)">
     </div>
   </header>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+    <button id="btnEstudio" class="tab active" onclick="cambiarEntorno('Estudio')">🎙️ MODO ESTUDIO</button>
+    <button id="btnConcierto" class="tab" onclick="cambiarEntorno('Concierto')">🎤 MODO CONCIERTO</button>
+  </div>
 
   <nav class="tabs">
     <button id="tabRacks" class="tab active" onclick="cambiarVista('racks')">🎛️ Racks</button>

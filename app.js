@@ -1,3 +1,13 @@
+let entornoActual = localStorage.getItem("miEntorno") || "Estudio";
+
+function cambiarEntorno(modo) {
+  entornoActual = modo;
+  localStorage.setItem("miEntorno", modo);
+  document.getElementById("btnEstudio").classList.toggle("active", modo === "Estudio");
+  document.getElementById("btnConcierto").classList.toggle("active", modo === "Concierto");
+  renderizar();
+}
+
 const CATEGORIAS = ["Voces", "Étnicos", "Tradicionales"];
 const VOCES = ["Voz Masculina", "Voz Femenina", "Voz Infantil", "Voz Grave", "Voz Aguda"];
 const INSTRUMENTOS = ["Viento / Flauta", "Cuerda Pulsada", "Teclado / Sintetizador", "Percusión Grave", "Percusión Aguda", "Metálico / Armónico", "Drone / Trompa"];
@@ -6,8 +16,11 @@ let maquinas = JSON.parse(localStorage.getItem("misMaquinas")) || [
   { id: 1, nombre: "Behringer Virtualizer 3D FX2000", tipo: "Multiefectos" },
   { id: 2, nombre: "Behringer Multicom Pro", tipo: "Compresor" },
   { id: 3, nombre: "Behringer Ultragraph Pro 31-Band", tipo: "Ecualizador" },
-  { id: 4, nombre: "Allen & Heath ZED-24", tipo: "Consola" }
+  { id: 4, nombre: "Allen & Heath ZED-24", tipo: "Consola" },
+  { id: 5, nombre: "Behringer U-Phoria UMC1820 (8ch)", tipo: "Interfaz" },
+  { id: 6, nombre: "Tascam US-2x2 (2ch)", tipo: "Interfaz" }
 ];
+
 let presetsGuardados = JSON.parse(localStorage.getItem("misPresets")) || {};
 
 const CURVAS_EQ = {
@@ -269,154 +282,97 @@ function obtenerAjusteMic(m, ctx) {
   return `⚙️ CONFIG: ${m.opciones} | ${esFuerte ? "Alejar 25cm" : "Cercano 10-15cm"}`;
 }
 
-let patchList = JSON.parse(localStorage.getItem("miPatchZED24")) || [];
+let totalPistas = parseInt(localStorage.getItem("totalPistas")) || 8;
+let pistasData = JSON.parse(localStorage.getItem("pistasData")) || {};
 
-function cambiarVista(vista) {
-  ["Racks", "Micros", "Patch"].forEach(v => {
-    document.getElementById("vista" + v).classList.toggle("hidden", v.toLowerCase() !== vista);
-    document.getElementById("tab" + v).classList.toggle("active", v.toLowerCase() === vista);
-  });
-  document.getElementById("barraFiltros").classList.toggle("hidden", vista === "patch");
-  if (vista === "patch") renderizarPatch();
+function cambiarTotalPistas(n) {
+  totalPistas = Math.max(1, Math.min(32, parseInt(n) || 8));
+  localStorage.setItem("totalPistas", totalPistas);
+  renderizarPatch();
 }
 
-function esMicIdeal(m, ctx) {
-  const u = (m.usos + " " + m.nombre).toLowerCase();
-  if (ctx.includes("Voz")) return u.includes("voz") || u.includes("coro") || u.includes("locución");
-  if (ctx.includes("Flauta")) return u.includes("viento") || u.includes("flauta") || u.includes("ambiente");
-  if (ctx.includes("Cuerda")) return u.includes("cuerda") || u.includes("guitarra") || u.includes("ambiente");
-  if (ctx.includes("Teclado")) return u.includes("amplificador") || u.includes("ambiente") || u.includes("c2");
-  if (ctx.includes("Percusión Grave") || ctx.includes("Drone")) return u.includes("bombo") || u.includes("grave") || u.includes("toms");
-  if (ctx.includes("Percusión Aguda") || ctx.includes("Metálico")) return u.includes("caja") || u.includes("platos") || u.includes("percusión") || u.includes("metal");
-  return true;
+function actualizarPista(ch, campo, valor) {
+  if (!pistasData[ch]) pistasData[ch] = { cat: "Voces", ctx: "Voz Masculina", fuente: "Línea / Instrumento", ins: false };
+  pistasData[ch][campo] = valor;
+  if (campo === "cat") pistasData[ch].ctx = (valor === "Voces" ? VOCES : INSTRUMENTOS)[0];
+  localStorage.setItem("pistasData", JSON.stringify(pistasData));
+  renderizarPatch();
 }
 
-function renderizarMicros() {
-  localStorage.setItem("misMicros", JSON.stringify(micros));
-  const cat = document.getElementById("filtroCat")?.value || "Voces";
-  const ctx = document.getElementById("filtroCtx")?.value || "Voz Masculina";
-  const soloIdeales = document.getElementById("chkIdeales")?.checked;
-  const grupos = ["Condensador (Estudio)", "Dinámico (Concierto)"];
-
-  document.getElementById("seccionMicrofonia").innerHTML = grupos.map(g => {
-    let lista = micros.filter(m => m.cat === g).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    if (soloIdeales) lista = lista.filter(m => esMicIdeal(m, ctx));
-    if (lista.length === 0) return "";
-    return `
-      <h3 style="color:#fcd34d; font-size:0.82rem; text-transform:uppercase; letter-spacing:1px; margin:14px 0 8px;">${g}</h3>
-      ${lista.map(m => {
-        const clave = `mic_${m.id}_${cat}_${ctx}`;
-        const texto = presetsGuardados[clave] || obtenerAjusteMic(m, ctx);
-        const colorTexto = presetsGuardados[clave] ? "#fbbf24" : "#34d399";
-        return `
-        <div class="card" style="padding:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:#fef3c7; font-size:0.95rem;">${m.nombre}</strong>
-            <div>
-              <button onclick="editarMic(${m.id}, '${cat}', '${ctx}')" style="background:none; border:none; color:#fbbf24; cursor:pointer; font-size:0.8rem; margin-right:6px;">✏️ Editar</button>
-              <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
-            </div>
-          </div>
-          <div style="font-size:0.78rem; color:#d6d3d1; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
-          <div style="font-size:0.78rem; color:${colorTexto}; background:#120904; border:1px solid #5c280b; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
-            ${texto}
-          </div>
-        </div>`;
-      }).join("")}`;
-  }).join("") || `<p style="text-align:center;color:#a1a1aa;font-size:0.9rem;">No hay micrófonos marcados como ideales para este contexto. Desmarca el filtro para ver todos.</p>`;
+function obtenerConexionVisual(p) {
+  const esLinea = p.fuente === "Línea / Teclado / DI";
+  const esCond = micros.find(m => m.nombre === p.fuente)?.opciones.includes("+48V");
+  return {
+    mic: !esLinea,
+    line: esLinea,
+    ins: Boolean(p.ins),
+    phantom: Boolean(esCond),
+    cable: p.ins ? "XLR + Cable Y-Insert (TRS)" : esLinea ? "Plug TRS 1/4\" Balanceado" : "Cable XLR-XLR Canon"
+  };
 }
-
-function editarMic(id, cat, ctx) {
-  const clave = `mic_${id}_${cat}_${ctx}`;
-  const nuevo = prompt(`Nota para ${cat} - ${ctx}:\n(Vacío = automático)`, presetsGuardados[clave] || "");
-  if (nuevo === null) return;
-  if (nuevo.trim() === "") delete presetsGuardados[clave];
-  else presetsGuardados[clave] = nuevo.trim();
-  localStorage.setItem("misPresets", JSON.stringify(presetsGuardados));
-  renderizarMicros();
-}
-
-function quitarMic(id) {
-  micros = micros.filter(m => m.id !== id);
-  renderizarMicros();
-}
-
-let escenasPatch = JSON.parse(localStorage.getItem("misEscenasPatch")) || {};
 
 function renderizarPatch() {
-  localStorage.setItem("miPatchZED24", JSON.stringify(patchList));
-  localStorage.setItem("misEscenasPatch", JSON.stringify(escenasPatch));
+  let html = "";
+  for (let ch = 1; ch <= totalPistas; ch++) {
+    const p = pistasData[ch] || { cat: "Voces", ctx: "Voz Masculina", fuente: "Línea / Teclado / DI", ins: false };
+    const listaCtx = p.cat === "Voces" ? VOCES : INSTRUMENTOS;
+    const con = obtenerConexionVisual(p);
 
-  const nombresEscenas = Object.keys(escenasPatch);
-  const selectorEscenas = nombresEscenas.length > 0
-    ? `<select onchange="cargarEscena(this.value)" style="margin-bottom:10px;font-size:0.85rem;">
-         <option value="">📂 Cargar escena guardada (${nombresEscenas.length})...</option>
-         ${nombresEscenas.map(n => `<option value="${n}">${n}</option>`).join("")}
-       </select>` : "";
-
-  const filas = patchList.sort((a, b) => a.ch - b.ch).map((p, idx) => `
-    <div class="card" style="padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <div style="font-size:0.88rem;">
-        <strong style="color:#22d3ee;">CH ${String(p.ch).padStart(2, '0')}</strong> • <b>${p.fuente}</b>
-        <div style="font-size:0.78rem;color:#34d399;font-family:monospace;">🎙️ ${p.mic} ${p.phantom ? '| ⚡+48V' : ''}</div>
-      </div>
-      <button onclick="quitarCanalPatch(${idx})" style="background:none;border:none;color:#f87171;cursor:pointer;">✖</button>
-    </div>`).join("");
+    html += `
+      <div class="strip">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="color:#22d3ee;font-size:0.85rem;">CH ${String(ch).padStart(2, '0')}</strong>
+          ${con.phantom ? '<span style="background:#991b1b;color:#fecaca;font-size:9px;padding:2px 5px;border-radius:4px;font-weight:bold;">⚡+48V</span>' : ''}
+        </div>
+        <div class="jacks">
+          <div class="jack ${con.mic ? 'on' : ''}"><div class="jack-hole">•••</div>MIC</div>
+          <div class="jack ${con.line ? 'on' : ''}"><div class="jack-hole">◎</div>LINE</div>
+          <div class="jack ins ${con.ins ? 'on' : ''}"><div class="jack-hole">Y</div>INS</div>
+        </div>
+        <div style="font-size:10px;color:#fcd34d;text-align:center;font-family:monospace;">🔌 ${con.cable}</div>
+        <select onchange="actualizarPista(${ch},'cat',this.value)">
+          ${CATEGORIAS.map(c => `<option ${p.cat === c ? 'selected' : ''}>${c}</option>`).join("")}
+        </select>
+        <select onchange="actualizarPista(${ch},'ctx',this.value)">
+          ${listaCtx.map(x => `<option ${p.ctx === x ? 'selected' : ''}>${x}</option>`).join("")}
+        </select>
+        <select onchange="actualizarPista(${ch},'fuente',this.value)">
+          <option ${p.fuente === 'Línea / Teclado / DI' ? 'selected' : ''}>Línea / Teclado / DI</option>
+          ${micros.map(m => `<option ${p.fuente === m.nombre ? 'selected' : ''}>${m.nombre}</option>`).join("")}
+        </select>
+        <label style="font-size:10px;color:#d6d3d1;display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" ${p.ins ? 'checked' : ''} onchange="actualizarPista(${ch},'ins',this.checked)"> Compresor en Insert
+        </label>
+      </div>`;
+  }
 
   document.getElementById("contenidoPatch").innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;flex-wrap:wrap;">
-      <span style="font-size:0.85rem;color:#fcd34d;">Consola ZED-24</span>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button class="btn-sec" onclick="guardarEscena()">💾 Escena</button>
-        <button class="btn-sec" onclick="copiarPatchWhatsApp()">📲 Rider</button>
-        <button class="btn-add" onclick="agregarCanalPatch()">+ Canal</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:0.82rem;color:#fcd34d;">Pistas:</span>
+        <button class="btn-sec" onclick="cambiarTotalPistas(2)">2 (US-2x2)</button>
+        <button class="btn-sec" onclick="cambiarTotalPistas(8)">8 (UMC1820)</button>
+        <button class="btn-sec" onclick="cambiarTotalPistas(24)">24 (ZED-24)</button>
+        <input type="number" value="${totalPistas}" onchange="cambiarTotalPistas(this.value)" style="width:55px;padding:5px;">
       </div>
+      <button class="btn-add" onclick="copiarPatchWhatsApp()">📲 Copiar Rider</button>
     </div>
-    ${selectorEscenas}
-    ${filas || '<p style="text-align:center;color:#a1a1aa;font-size:0.88rem;">Agrega canales o carga una escena guardada.</p>'}`;
-}
-
-function guardarEscena() {
-  if (patchList.length === 0) return alert("Agrega al menos un canal antes de guardar la escena.");
-  const nombre = prompt("Nombre de la escena (ej. Concierto Banda Andina, Grabación Voz):");
-  if (!nombre || !nombre.trim()) return;
-  escenasPatch[nombre.trim()] = JSON.parse(JSON.stringify(patchList));
-  renderizarPatch();
-  alert(`✅ Escena "${nombre.trim()}" guardada`);
-}
-
-function cargarEscena(nombre) {
-  if (!nombre || !escenasPatch[nombre]) return;
-  patchList = JSON.parse(JSON.stringify(escenasPatch[nombre]));
-  renderizarPatch();
-}
-
-function agregarCanalPatch() {
-  const ch = parseInt(prompt("Número de canal en consola (1 a 24):", patchList.length + 1));
-  if (!ch || ch < 1 || ch > 24) return;
-  const fuente = prompt("Instrumento o Voz (ej. Voz Principal, Bombo, Quena):");
-  if (!fuente) return;
-  const listaMics = micros.map((m, i) => `${i + 1} = ${m.nombre}`).join("\n");
-  const idx = parseInt(prompt(`Elige micrófono o 0 para Línea/DI:\n0 = Línea / DI\n${listaMics}`, "1"));
-  const elegido = idx > 0 && micros[idx - 1] ? micros[idx - 1] : { nombre: "Línea / DI", opciones: "" };
-  patchList.push({ ch, fuente, mic: elegido.nombre, phantom: elegido.opciones.includes("+48V") });
-  renderizarPatch();
-}
-
-function quitarCanalPatch(idx) {
-  patchList.splice(idx, 1);
-  renderizarPatch();
+    <div class="pistas-grid">${html}</div>`;
 }
 
 function copiarPatchWhatsApp() {
-  if (patchList.length === 0) return alert("El Patch List está vacío.");
-  const texto = "🎛️ *PATCH LIST - SONIDO CHAKANA (ZED-24)*\n\n" +
-    patchList.sort((a, b) => a.ch - b.ch).map(p =>
-      `• *CH ${String(p.ch).padStart(2, '0')}:* ${p.fuente} → _${p.mic}_ ${p.phantom ? '[+48V]' : ''}`
-    ).join("\n");
-  navigator.clipboard.writeText(texto);
-  alert("✅ Rider técnico copiado. ¡Pégalo directo en WhatsApp!");
+  let lineas = [];
+  for (let ch = 1; ch <= totalPistas; ch++) {
+    const p = pistasData[ch];
+    if (!p) continue;
+    const con = obtenerConexionVisual(p);
+    lineas.push(`• *CH ${String(ch).padStart(2, '0')}:* ${p.ctx} → _${p.fuente}_ [${con.mic ? 'MIC' : 'LINE'}${con.ins ? '+INS' : ''}${con.phantom ? ' +48V' : ''}]`);
+  }
+  if (!lineas.length) return alert("Configura al menos una pista primero.");
+  navigator.clipboard.writeText("🎛️ *PATCH VISUAL - SONIDO CHAKANA*\n\n" + lineas.join("\n"));
+  alert("✅ Diagrama copiado listo para WhatsApp");
 }
+
 
 function exportarRespaldo() {
   const datos = JSON.stringify({ maquinas, presetsGuardados, micros, patchList }, null, 2);
