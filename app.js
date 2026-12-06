@@ -1,6 +1,6 @@
 const CATEGORIAS = ["Voces", "Étnicos", "Tradicionales"];
 const VOCES = ["Voz Masculina", "Voz Femenina", "Voz Infantil", "Voz Grave", "Voz Aguda"];
-const INSTRUMENTOS = ["Viento / Flauta", "Cuerda Pulsada", "Percusión Grave", "Percusión Aguda", "Metálico / Armónico", "Drone / Trompa"];
+const INSTRUMENTOS = ["Viento / Flauta", "Cuerda Pulsada", "Teclado / Sintetizador", "Percusión Grave", "Percusión Aguda", "Metálico / Armónico", "Drone / Trompa"];
 
 let maquinas = JSON.parse(localStorage.getItem("misMaquinas")) || [
   { id: 1, nombre: "Behringer Virtualizer 3D FX2000", tipo: "Multiefectos" },
@@ -18,6 +18,7 @@ const CURVAS_EQ = {
   "Voz Aguda":        { txt: "HPF 100Hz | +3dB en 200Hz | -3dB en 3.15kHz | +2dB en 12kHz", b: Array.of(8,8,10,15,30,55,68,65,55,48,45,48,50,48,42,35,30,32,40,48,55,60,65,70,68,62,55,48,42,35,30) },
   "Viento / Flauta":  { txt: "HPF 100Hz | -3dB en 400Hz | +2dB en 1.6kHz | +4dB en 10kHz (Aire)", b: Array.of(8,8,10,15,28,45,50,45,38,30,32,42,52,60,65,68,65,60,58,62,68,75,82,88,85,78,68,58,50,42,35) },
   "Cuerda Pulsada":   { txt: "HPF 80Hz | +3dB en 125Hz | -4dB en 315Hz | +3dB en 5kHz", b: Array.of(10,12,18,35,68,72,58,38,25,28,40,50,55,58,60,62,65,68,72,78,75,70,68,70,68,62,55,48,42,35,30) },
+    "Teclado / Sintetizador": { txt: "HPF 63Hz | -2dB en 315Hz (Limpieza) | +2dB en 2.5kHz | +3dB en 10kHz", b: Array.of(12,18,35,55,58,52,45,35,30,35,45,50,52,55,58,62,68,72,70,65,62,65,70,74,72,65,58,50,45,38,32) },
   "Percusión Grave":  { txt: "Corte 31Hz | +5dB en 63Hz | -4dB en 250Hz | +3dB en 2.5kHz (Ataque)", b: Array.of(15,25,55,88,92,75,45,28,25,35,45,50,52,55,60,68,72,68,60,55,50,48,45,42,38,35,30,28,25,22,20) },
   "Percusión Aguda":  { txt: "HPF 160Hz | -3dB en 500Hz | +3dB en 4kHz | +5dB en 12.5kHz (Brillo)", b: Array.of(5,5,5,8,10,15,25,40,45,35,32,40,48,52,58,65,72,78,80,78,82,88,92,90,85,78,68,58,50,42,35) },
   "Metálico / Armónico": { txt: "HPF 125Hz | -4dB en 1kHz | -3dB en 3.15kHz | +4dB en 10kHz", b: Array.of(5,5,8,12,20,38,50,52,48,42,35,28,30,38,45,42,32,35,48,58,65,72,80,85,82,75,65,55,48,40,32) },
@@ -92,6 +93,7 @@ function renderizar() {
         ${crearGrafico(m.tipo, ctx)}
       </div>`;
   }).join("");
+    renderizarMicros();
 }
 
 function editarPreset(id, cat, ctx) {
@@ -134,9 +136,44 @@ let micros = JSON.parse(localStorage.getItem("misMicros")) || [
   { id: 207, cat: "Dinámico (Concierto)", nombre: "Superlux PRA218B (Bombo)", usos: "Bombo, Cajón Peruano, Kultrún / Percusión Grave", opciones: "Supercardioide | Realce Sub-Graves 50Hz" }
 ];
 
+function obtenerAjusteMic(m, ctx) {
+  const esFuerte = ctx.includes("Percusión") || ctx.includes("Trompa") || ctx.includes("Metálico");
+  const esAgudoOVoz = ctx.includes("Voz") || ctx.includes("Flauta") || ctx.includes("Aguda");
+
+  if (m.nombre.includes("B1")) {
+    return esFuerte ? "✅ ACTIVAR: +48V | Pad -10dB ON | Low-Cut OFF"
+      : esAgudoOVoz ? "✅ ACTIVAR: +48V | Pad OFF | Low-Cut 100Hz ON"
+      : "✅ ACTIVAR: +48V | Pad OFF | Low-Cut OFF (Plano)";
+  }
+  if (m.nombre.includes("C2")) {
+    return esFuerte ? "✅ ACTIVAR: +48V | Pad -10dB ON | Low-Cut OFF (Par X/Y)"
+      : "✅ ACTIVAR: +48V | Pad OFF | Low-Cut 120Hz ON (Estéreo)";
+  }
+  if (m.nombre.includes("P120")) {
+    return esFuerte ? "✅ ACTIVAR: +48V | Pad -20dB ON | Bass-Cut OFF"
+      : ctx.includes("Aguda") || ctx.includes("Infantil") ? "✅ ACTIVAR: +48V | Pad OFF | Bass-Cut 300Hz ON"
+      : "✅ ACTIVAR: +48V | Pad OFF | Bass-Cut OFF";
+  }
+  if (m.opciones.includes("+48V")) {
+    return "✅ ACTIVAR: +48V Phantom ON | Distancia: " + (esFuerte ? "30-40 cm" : "15-20 cm");
+  }
+  if (m.nombre.includes("eW100") || m.nombre.includes("WHS2")) {
+    return esFuerte ? "⚙️ AJUSTE: Sensibilidad -24dB / -30dB (Evitar saturación)"
+      : "⚙️ AJUSTE: Sensibilidad -12dB / -18dB | Squelch Medio";
+  }
+  if (m.nombre.includes("PRA218B") || m.nombre.includes("DK707")) {
+    return ctx.includes("Grave") || ctx.includes("Drone")
+      ? "✅ USAR: Cápsula Bombo (5cm del parche/boca, ángulo 45°)"
+      : "✅ USAR: Cápsulas Toms/Caja (2 dedos sobre el aro, apuntando al centro)";
+  }
+  return `⚙️ CONFIG: ${m.opciones} | ${esFuerte ? "Alejar 25cm" : "Cercano 10-15cm"}`;
+}
+
 function renderizarMicros() {
   localStorage.setItem("misMicros", JSON.stringify(micros));
+  const ctx = document.getElementById("filtroCtx")?.value || "Voz Masculina";
   const grupos = ["Condensador (Estudio)", "Dinámico (Concierto)"];
+  
   document.getElementById("seccionMicrofonia").innerHTML = grupos.map(g => {
     const lista = micros.filter(m => m.cat === g);
     return `
@@ -147,8 +184,10 @@ function renderizarMicros() {
             <strong style="color:#f4f4f5; font-size:0.95rem;">${m.nombre}</strong>
             <button onclick="quitarMic(${m.id})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:0.8rem;">Quitar</button>
           </div>
-          <div style="font-size:0.8rem; color:#34d399; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
-          <div style="font-size:0.75rem; color:#fbbf24; background:#09090b; padding:5px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">⚙️ ${m.opciones}</div>
+          <div style="font-size:0.8rem; color:#a1a1aa; margin-top:4px;">🎯 <b>Uso:</b> ${m.usos}</div>
+          <div style="font-size:0.78rem; color:#34d399; background:#09090b; border:1px solid #27272a; padding:6px 8px; border-radius:4px; margin-top:6px; font-family:monospace;">
+            ${obtenerAjusteMic(m, ctx)}
+          </div>
         </div>
       `).join("")}`;
   }).join("");
