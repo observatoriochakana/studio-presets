@@ -59,10 +59,11 @@
     <button id="btnConcierto" class="tab" onclick="cambiarEntorno('Concierto')">🎤 MODO CONCIERTO</button>
   </div>
 
-  <nav class="tabs">
+  <nav class="tabs" style="grid-template-columns: repeat(4, 1fr);">
     <button id="tabRacks" class="tab active" onclick="cambiarVista('racks')">🎛️ Racks</button>
-    <button id="tabMicros" class="tab" onclick="cambiarVista('micros')">🎙️ Microfonía</button>
-    <button id="tabPatch" class="tab" onclick="cambiarVista('patch')">📋 Patch List</button>
+    <button id="tabMicros" class="tab" onclick="cambiarVista('micros')">🎙️ Micros</button>
+    <button id="tabAmplis" class="tab" onclick="cambiarVista('amplis')">🔊 Amplis/PA</button>
+    <button id="tabPatch" class="tab" onclick="cambiarVista('patch')">📋 Patch</button>
   </nav>
 
   <div id="barraFiltros" class="filtros" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
@@ -88,6 +89,14 @@
       <button class="btn-add" onclick="agregarMic()">+ Micrófono</button>
     </div>
     <div id="seccionMicrofonia"></div>
+  </section>
+
+    <section id="vistaAmplis" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <span style="font-size:0.85rem;color:#fcd34d;">Amplificadores y Sistema PA</span>
+      <button class="btn-add" onclick="agregarAmpli()">+ Ampli / Parlante</button>
+    </div>
+    <div id="seccionAmplis"></div>
   </section>
 
   <section id="vistaPatch" class="hidden">

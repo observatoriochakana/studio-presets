@@ -162,6 +162,58 @@ function obtenerCanalesEquipo(m) {
   return 2; // EQ Gráfico Dual 31-Band y Multiefectos Estéreo = 2 canales
 }
 
+let checksHechos = JSON.parse(localStorage.getItem("checksSoundcheck")) || {};
+
+function toggleCheck(id) {
+  checksHechos[id] = !checksHechos[id];
+  localStorage.setItem("checksSoundcheck", JSON.stringify(checksHechos));
+  renderizar();
+}
+
+function reiniciarChecks() {
+  checksHechos = {};
+  localStorage.setItem("checksSoundcheck", JSON.stringify(checksHechos));
+  renderizar();
+}
+
+function calcularGainStaging(p) {
+  const esLinea = p.mic === "Línea / DI";
+  const esCond = p.phantom;
+  const esFuerte = p.ctx.includes("Percusión") || p.ctx.includes("Trompa");
+  const hpf = (p.ctx.includes("Grave") || p.ctx.includes("Drone") || p.ctx.includes("Teclado")) ? "HPF OFF" : "HPF 100Hz ON";
+
+  if (esLinea) return `🎚️ GAIN: 9 en punto (0dB) | ${hpf}`;
+  if (esCond) return esFuerte ? `🎚️ GAIN: 10 en punto (+15dB / Pad) | ${hpf}` : `🎚️ GAIN: 11 en punto (+25dB) | ${hpf}`;
+  return esFuerte ? `🎚️ GAIN: 11 en punto (+22dB) | ${hpf}` : `🎚️ GAIN: 2 en punto (+40dB) | ${hpf}`;
+}
+
+function generarChecklistSoundcheck(mesaActiva) {
+  if (pistasMesa.length === 0) return "";
+  let tareas = [];
+  const con48 = pistasMesa.filter(p => p.phantom).map(p => "CH" + p.ch);
+  if (con48.length) tareas.push({ id: "t48", txt: `Activar Phantom +48V en: ${con48.join(", ")}` });
+
+  const conIns = pistasMesa.filter(p => p.insert).map(p => "CH" + p.ch);
+  if (conIns.length) tareas.push({ id: "tins", txt: `Verificar cables Y-Insert en: ${conIns.join(", ")}` });
+
+  const condEnMon = pistasMesa.filter(p => p.phantom && p.mon && p.mon !== "Sin Monitor").map(p => "CH" + p.ch);
+  if (condEnMon.length) tareas.push({ id: "tmon", txt: `⚠️ Cuidado acople: Condensador en Monitor (${condEnMon.join(", ")}) — bajar 2.5kHz en AUX` });
+
+  tareas.push({ id: "tgain", txt: `Probar ganancia PFL (picos a 0dB) en ${mesaActiva.nombre}` });
+
+  return `
+    <details style="margin-top:10px;background:#140a05;border:1px solid #92400e;border-radius:6px;padding:7px 9px;font-size:0.78rem;">
+      <summary style="color:#22d3ee;font-weight:bold;cursor:pointer;">✅ Checklist Prueba de Sonido (${tareas.filter(t => checksHechos[t.id]).length}/${tareas.length})</summary>
+      <div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;">
+        ${tareas.map(t => `
+          <label style="display:flex;align-items:center;gap:6px;color:${checksHechos[t.id] ? '#71717a' : '#fef3c7'};text-decoration:${checksHechos[t.id] ? 'line-through' : 'none'};cursor:pointer;">
+            <input type="checkbox" ${checksHechos[t.id] ? 'checked' : ''} onchange="toggleCheck('${t.id}')"> ${t.txt}
+          </label>`).join("")}
+        <button onclick="reiniciarChecks()" class="btn-sec" style="align-self:flex-start;font-size:0.7rem;padding:3px 8px;margin-top:4px;">Reiniciar lista</button>
+      </div>
+    </details>`;
+}
+
 function renderizar() {
   const cat = document.getElementById("filtroCat").value;
   const ctx = document.getElementById("filtroCtx").value;
@@ -209,6 +261,9 @@ function renderizar() {
           <button onclick="quitarPistaMesa(${idxReal})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.85rem;">✖</button>
         </div>
       </div>
+      <div style="font-size:0.72rem;color:#22d3ee;font-family:monospace;margin-top:3px;">
+        ${calcularGainStaging(p)} ${p.mon && p.mon !== 'Sin Monitor' ? `• 🔊 ${p.mon} ${p.phantom ? '<span style="color:#f87171;">(⚠️Riesgo Acople)</span>' : ''}` : ''}
+      </div>
       ${p.insert ? `<div style="margin-top:5px;padding:4px 6px;background:#1c0f07;border-left:2px solid #f59e0b;font-size:0.72rem;color:#fcd34d;font-family:monospace;">🎚️ Insert: ${obtenerPresetAuto("Compresor", p.ctx, rol)}</div>` : ''}
     </div>`;
 
@@ -229,6 +284,7 @@ function renderizar() {
       <div class="preset-box" style="margin-bottom:8px;">${obtenerPresetAuto(mesaActiva.tipo, ctx)}</div>
       <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:4px;">🎛️ Pistas ocupadas (${pistasMesa.length}/${maxMesa}):</div>
       ${filasPistas || '<div style="font-size:0.78rem;color:#a1a1aa;font-style:italic;">Sin pistas asignadas. Pulsa "+ Pista" para agregar.</div>'}
+      ${generarChecklistSoundcheck(mesaActiva)}
     </div>`;
 
   const otrasMaquinas = maquinas.filter(m => m.tipo !== "Consola" && m.tipo !== "Interfaz").sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -342,7 +398,7 @@ function abrirFormPista(idx) {
       <select id="pCtx" onchange="actualizarPreviewInsert()"></select>
       <select id="pMic"></select>
     </div>
-    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;">
+<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;">
       <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:${compLleno ? '#71717a' : '#fcd34d'};cursor:${compLleno ? 'not-allowed' : 'pointer'};">
         <input type="checkbox" id="pInsert" ${actual.insert ? 'checked' : ''} ${compLleno ? 'disabled' : ''} onchange="actualizarPreviewInsert()">
         🎚️ ${compLleno ? 'Multicom Pro lleno (4/4 canales ocupados)' : `Compresor en Insert (${insertsOcupados}/4 usados)`}
@@ -351,6 +407,9 @@ function abrirFormPista(idx) {
         <input type="checkbox" id="pFx" ${actual.fx ? 'checked' : ''} onchange="actualizarPreviewInsert()">
         ✨ Enviar a Multiefectos (AUX / FX Send)
       </label>
+      <select id="pMon" style="font-size:0.78rem;padding:5px;margin-top:2px;">
+        ${["Sin Monitor", "MON 1 (Voz Principal)", "MON 2 (Cuerdas/Vientos)", "MON 3 (Percusión/Batería)"].map(m => `<option value="${m}" ${m === (actual.mon || 'Sin Monitor') ? 'selected' : ''}>🔊 ${m}</option>`).join("")}
+      </select>
     </div>
     <div id="previewInsertConsola" class="hidden" style="font-size:0.75rem;color:#34d399;background:#090503;padding:6px;border-radius:4px;margin-bottom:8px;font-family:monospace;"></div>
     <div style="display:flex;justify-content:flex-end;gap:6px;">
@@ -394,10 +453,11 @@ function guardarPistaMesa() {
   const mic = document.getElementById("pMic").value;
   const insert = document.getElementById("pInsert").checked;
   const fx = document.getElementById("pFx").checked;
+  const mon = document.getElementById("pMon").value;
 
   const objMic = micros.find(m => m.nombre === mic);
   const conector = mic === "Línea / DI" ? "LINE (TRS 1/4\")" : insert ? "MIC (XLR) + INSERT (Cable Y)" : "MIC (XLR)";
-  const dato = { ch, cat, rol, ctx, mic, insert, fx, conector, phantom: Boolean(objMic?.opciones.includes("+48V")) };
+  const dato = { ch, cat, rol, ctx, mic, insert, fx, mon, conector, phantom: Boolean(objMic?.opciones.includes("+48V")) };
 
   if (editandoPistaIdx !== null) pistasMesa[editandoPistaIdx] = dato;
   else pistasMesa.push(dato);
@@ -540,13 +600,15 @@ function obtenerAjusteMic(m, ctx) {
   }
   return `⚙️ CONFIG: ${m.opciones} | ${esFuerte ? "Alejar 25cm" : "Cercano 10-15cm"}`;
 }
+
 function cambiarVista(vista) {
-  ["Racks", "Micros", "Patch"].forEach(v => {
+  ["Racks", "Micros", "Amplis", "Patch"].forEach(v => {
     document.getElementById("vista" + v).classList.toggle("hidden", v.toLowerCase() !== vista);
     document.getElementById("tab" + v).classList.toggle("active", v.toLowerCase() === vista);
   });
-  document.getElementById("barraFiltros").classList.toggle("hidden", vista === "patch");
+  document.getElementById("barraFiltros").classList.toggle("hidden", vista === "patch" || vista === "amplis");
   if (vista === "patch") renderizarPatch();
+  if (vista === "amplis") renderizarAmplis();
 }
 
 function esMicIdeal(m, ctx) {
@@ -759,6 +821,54 @@ function importarRespaldo(evento) {
     } catch { alert("❌ Archivo no válido"); }
   };
   lector.readAsText(archivo);
+}
+
+let amplis = JSON.parse(localStorage.getItem("misAmplis")) || [
+  { id: 301, tipo: "Parlante Activo (PA)", nombre: "Cajas Activas Full-Range 15\" (Par L/R)", ajuste: "Modo: Music/Flat | HPF 80Hz ON (si hay Sub) | Gain 12 en punto", conexion: "Output CH 1-2 del Ecualizador (XLR) → Input Line/XLR de cada Caja Activa." },
+  { id: 302, tipo: "Subwoofer Activo", nombre: "Subwoofer Activo 18\"", ajuste: "Crossover: 90Hz - 100Hz | Fase: 0° | Nivel: -3dB respecto a Tops", conexion: "Mono/Sub Out de Consola (o Thru desde Cajas Activas) → Input XLR Sub." },
+  { id: 303, tipo: "Parlante Pasivo", nombre: "Monitores de Piso Pasivos 12\" + Potencia", ajuste: "Potencia al 75% | EQ Aux: Cortar 250Hz y 2.5kHz anti-acople", conexion: "AUX 1/2 Send de Consola (TRS) → Input Amplificador de Potencia → Speakon a Monitores." },
+  { id: 304, tipo: "Ampli Instrumento", nombre: "Amplificador Bajo / Guitarra / Teclado", ajuste: "EQ Ampli Plano | Volumen escenario moderado para no ensuciar micrófonos", conexion: "Instrumento → Input Ampli | Salida DI Out (XLR) → Canal Línea/Mic de Consola." }
+];
+
+function renderizarAmplis() {
+  localStorage.setItem("misAmplis", JSON.stringify(amplis));
+  const ordenados = [...amplis].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+  document.getElementById("seccionAmplis").innerHTML = ordenados.map(a => `
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <span class="tipo">${a.tipo}</span>
+          <span class="nombre">${a.nombre}</span>
+        </div>
+        <button onclick="quitarAmpli(${a.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.8rem;">Quitar</button>
+      </div>
+      <div style="font-size:0.75rem;color:#e7e5e4;background:#1a0d06;border-left:3px solid #22d3ee;padding:6px 8px;border-radius:4px;margin-bottom:8px;">
+        🔌 <b>Conexión:</b> ${a.conexion}
+      </div>
+      <div class="preset-box">⚙️ ${a.ajuste}</div>
+    </div>`).join("");
+}
+
+function agregarAmpli() {
+  const nombre = prompt("Nombre del Parlante o Amplificador (ej. JBL EON 715, Fender Twin, Caja Pasiva 15\"):");
+  if (!nombre || !nombre.trim()) return;
+  const op = prompt("Elige el tipo (solo el número):\n1 = Parlante Activo (Autoamplificado)\n2 = Parlante Pasivo (Requiere Potencia)\n3 = Subwoofer Activo/Pasivo\n4 = Amplificador de Instrumento", "1");
+
+  const mapas = {
+    "1": { tipo: "Parlante Activo (PA)", ajuste: "DSP Flat | Gain 12 en punto | Limiter ON", conexion: "Output CH 1-2 del Ecualizador (XLR) → Input XLR del Parlante Activo." },
+    "2": { tipo: "Parlante Pasivo", ajuste: "Potencia al 75% | Verificar impedancia (8Ω / 4Ω)", conexion: "Output Ecualizador → Amplificador de Potencia → Cable Speakon a Caja Pasiva." },
+    "3": { tipo: "Subwoofer", ajuste: "Crossover Low-Pass 90Hz | Fase 0°", conexion: "Sub/Mono Out de Consola (o Link Out de Tops) → Input XLR Subwoofer." },
+    "4": { tipo: "Ampli Instrumento", ajuste: "Volumen escenario controlado | EQ sin exceso de graves", conexion: "Salida DI Out (XLR) del Ampli → Canal de Consola (o microfonear con dinámico)." }
+  };
+  const sel = mapas[op] || mapas["1"];
+  amplis.push({ id: Date.now(), nombre: nombre.trim(), ...sel });
+  renderizarAmplis();
+}
+
+function quitarAmpli(id) {
+  amplis = amplis.filter(a => a.id !== id);
+  renderizarAmplis();
 }
 
 iniciarFiltros();
