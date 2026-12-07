@@ -833,16 +833,25 @@ let amplis = JSON.parse(localStorage.getItem("misAmplis")) || [
 ];
 
 function renderizarAmplis() {
+  amplis.forEach(a => {
+    if (!a.entorno) {
+      a.entorno = (a.nombre.includes("PA") || a.nombre.includes("Subwoofer") || a.nombre.includes("Piso")) ? "Concierto" : "Ambos";
+    }
+  });
+  if (!amplis.some(a => a.id === 305)) {
+    amplis.push({ id: 305, entorno: "Estudio", tipo: "Monitores Estudio", nombre: "Monitores de Campo Cercano (Par L/R)", ajuste: "Triángulo equilátero a 1m | Acoustic Space: 0dB / -2dB | Nivel referencia 80dB SPL", conexion: "Control Room / Main Out de Interfaz o ZED-24 (TRS Balanceado) → Monitores L/R." });
+  }
   localStorage.setItem("misAmplis", JSON.stringify(amplis));
+
   const filtrados = amplis
-    .filter(a => !a.entorno || a.entorno === "Ambos" || a.entorno === entornoActual)
+    .filter(a => a.entorno === "Ambos" || a.entorno === entornoActual)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
   document.getElementById("seccionAmplis").innerHTML = filtrados.map(a => `
     <div class="card">
       <div class="card-top">
         <div>
-          <span class="tipo">${a.tipo} • <b style="color:#fbbf24;">${a.entorno || 'Ambos'}</b></span>
+          <span class="tipo">${a.tipo} • <b style="color:#fbbf24;">${a.entorno}</b></span>
           <span class="nombre">${a.nombre}</span>
         </div>
         <button onclick="quitarAmpli(${a.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.8rem;">Quitar</button>
