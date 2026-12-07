@@ -6,6 +6,7 @@ function cambiarEntorno(modo) {
   document.getElementById("btnEstudio").classList.toggle("active", modo === "Estudio");
   document.getElementById("btnConcierto").classList.toggle("active", modo === "Concierto");
   renderizar();
+  renderizarAmplis();
 }
 
 const CATEGORIAS = ["Voces", "Étnicos", "Tradicionales"];
@@ -824,21 +825,24 @@ function importarRespaldo(evento) {
 }
 
 let amplis = JSON.parse(localStorage.getItem("misAmplis")) || [
-  { id: 301, tipo: "Parlante Activo (PA)", nombre: "Cajas Activas Full-Range 15\" (Par L/R)", ajuste: "Modo: Music/Flat | HPF 80Hz ON (si hay Sub) | Gain 12 en punto", conexion: "Output CH 1-2 del Ecualizador (XLR) → Input Line/XLR de cada Caja Activa." },
-  { id: 302, tipo: "Subwoofer Activo", nombre: "Subwoofer Activo 18\"", ajuste: "Crossover: 90Hz - 100Hz | Fase: 0° | Nivel: -3dB respecto a Tops", conexion: "Mono/Sub Out de Consola (o Thru desde Cajas Activas) → Input XLR Sub." },
-  { id: 303, tipo: "Parlante Pasivo", nombre: "Monitores de Piso Pasivos 12\" + Potencia", ajuste: "Potencia al 75% | EQ Aux: Cortar 250Hz y 2.5kHz anti-acople", conexion: "AUX 1/2 Send de Consola (TRS) → Input Amplificador de Potencia → Speakon a Monitores." },
-  { id: 304, tipo: "Ampli Instrumento", nombre: "Amplificador Bajo / Guitarra / Teclado", ajuste: "EQ Ampli Plano | Volumen escenario moderado para no ensuciar micrófonos", conexion: "Instrumento → Input Ampli | Salida DI Out (XLR) → Canal Línea/Mic de Consola." }
+  { id: 301, entorno: "Concierto", tipo: "Parlante Activo (PA)", nombre: "Cajas Activas Full-Range 15\" (Par L/R)", ajuste: "Modo: Music/Flat | HPF 80Hz ON (si hay Sub) | Gain 12 en punto", conexion: "Output CH 1-2 del Ecualizador (XLR) → Input Line/XLR de cada Caja Activa." },
+  { id: 302, entorno: "Concierto", tipo: "Subwoofer Activo", nombre: "Subwoofer Activo 18\"", ajuste: "Crossover: 90Hz - 100Hz | Fase: 0° | Nivel: -3dB respecto a Tops", conexion: "Mono/Sub Out de Consola (o Thru desde Cajas Activas) → Input XLR Sub." },
+  { id: 303, entorno: "Concierto", tipo: "Parlante Pasivo", nombre: "Monitores de Piso Pasivos 12\" + Potencia", ajuste: "Potencia al 75% | EQ Aux: Cortar 250Hz y 2.5kHz anti-acople", conexion: "AUX 1/2 Send de Consola (TRS) → Input Amplificador de Potencia → Speakon a Monitores." },
+  { id: 304, entorno: "Ambos", tipo: "Ampli Instrumento", nombre: "Amplificador Bajo / Guitarra / Teclado", ajuste: "Estudio: Aislado o por DI | Concierto: Volumen escenario moderado", conexion: "Instrumento → Input Ampli | Salida DI Out (XLR) → Canal Línea/Mic de Consola." },
+  { id: 305, entorno: "Estudio", tipo: "Monitores Estudio", nombre: "Monitores de Campo Cercano (Par L/R)", ajuste: "Triángulo equilátero a 1m | Acoustic Space: 0dB / -2dB | Nivel referencia 80dB SPL", conexion: "Control Room / Main Out de Interfaz o ZED-24 (TRS Balanceado) → Monitores L/R." }
 ];
 
 function renderizarAmplis() {
   localStorage.setItem("misAmplis", JSON.stringify(amplis));
-  const ordenados = [...amplis].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const filtrados = amplis
+    .filter(a => !a.entorno || a.entorno === "Ambos" || a.entorno === entornoActual)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
-  document.getElementById("seccionAmplis").innerHTML = ordenados.map(a => `
+  document.getElementById("seccionAmplis").innerHTML = filtrados.map(a => `
     <div class="card">
       <div class="card-top">
         <div>
-          <span class="tipo">${a.tipo}</span>
+          <span class="tipo">${a.tipo} • <b style="color:#fbbf24;">${a.entorno || 'Ambos'}</b></span>
           <span class="nombre">${a.nombre}</span>
         </div>
         <button onclick="quitarAmpli(${a.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.8rem;">Quitar</button>
@@ -851,15 +855,16 @@ function renderizarAmplis() {
 }
 
 function agregarAmpli() {
-  const nombre = prompt("Nombre del Parlante o Amplificador (ej. JBL EON 715, Fender Twin, Caja Pasiva 15\"):");
+  const nombre = prompt("Nombre del Parlante, Monitor o Amplificador:");
   if (!nombre || !nombre.trim()) return;
-  const op = prompt("Elige el tipo (solo el número):\n1 = Parlante Activo (Autoamplificado)\n2 = Parlante Pasivo (Requiere Potencia)\n3 = Subwoofer Activo/Pasivo\n4 = Amplificador de Instrumento", "1");
+  const op = prompt("Elige el tipo (solo el número):\n1 = Parlante Activo (PA Concierto)\n2 = Parlante Pasivo + Potencia (Concierto)\n3 = Monitores de Estudio (Nearfield)\n4 = Subwoofer (Concierto)\n5 = Amplificador de Instrumento (Estudio y Concierto)", "1");
 
   const mapas = {
-    "1": { tipo: "Parlante Activo (PA)", ajuste: "DSP Flat | Gain 12 en punto | Limiter ON", conexion: "Output CH 1-2 del Ecualizador (XLR) → Input XLR del Parlante Activo." },
-    "2": { tipo: "Parlante Pasivo", ajuste: "Potencia al 75% | Verificar impedancia (8Ω / 4Ω)", conexion: "Output Ecualizador → Amplificador de Potencia → Cable Speakon a Caja Pasiva." },
-    "3": { tipo: "Subwoofer", ajuste: "Crossover Low-Pass 90Hz | Fase 0°", conexion: "Sub/Mono Out de Consola (o Link Out de Tops) → Input XLR Subwoofer." },
-    "4": { tipo: "Ampli Instrumento", ajuste: "Volumen escenario controlado | EQ sin exceso de graves", conexion: "Salida DI Out (XLR) del Ampli → Canal de Consola (o microfonear con dinámico)." }
+    "1": { entorno: "Concierto", tipo: "Parlante Activo (PA)", ajuste: "DSP Flat | Gain 12 en punto | Limiter ON", conexion: "Output CH 1-2 del Ecualizador (XLR) → Input XLR del Parlante Activo." },
+    "2": { entorno: "Concierto", tipo: "Parlante Pasivo", ajuste: "Potencia al 75% | Verificar impedancia (8Ω / 4Ω)", conexion: "Output Ecualizador → Amplificador de Potencia → Cable Speakon a Caja Pasiva." },
+    "3": { entorno: "Estudio", tipo: "Monitores Estudio", ajuste: "Respuesta Plana | Desacoplados de la mesa", conexion: "Main / Monitor Out de Interfaz o Consola (TRS Balanceado) → Monitores L/R." },
+    "4": { entorno: "Concierto", tipo: "Subwoofer", ajuste: "Crossover Low-Pass 90Hz | Fase 0°", conexion: "Sub/Mono Out de Consola (o Link Out de Tops) → Input XLR Subwoofer." },
+    "5": { entorno: "Ambos", tipo: "Ampli Instrumento", ajuste: "EQ Plano | Volumen controlado", conexion: "Salida DI Out (XLR) del Ampli → Canal de Consola (o microfonear)." }
   };
   const sel = mapas[op] || mapas["1"];
   amplis.push({ id: Date.now(), nombre: nombre.trim(), ...sel });
