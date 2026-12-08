@@ -48,6 +48,7 @@
   <header>
     <h1>🎛️ StudioRack Pro</h1>
     <div style="display:flex;gap:6px;">
+      <button class="btn-add" onclick="abrirGuia()" style="padding:7px 10px;" title="Guía paso a paso">📖 Guía</button>
       <button class="btn-sec" onclick="exportarRespaldo()" title="Guardar respaldo">💾</button>
       <button class="btn-sec" onclick="document.getElementById('inputImportar').click()" title="Cargar respaldo">📂</button>
     <button class="btn-sec" onclick="forzarActualizacion()" title="Actualizar App">🔄</button>
@@ -71,8 +72,7 @@
     <select id="filtroRol" onchange="renderizar()"></select>
     <select id="filtroCtx" onchange="renderizar()"></select>
   </div>
-
-
+  
   <section id="vistaRacks">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       <span style="font-size:0.85rem;color:#fcd34d;">Equipos de Proceso</span>
@@ -102,6 +102,10 @@
   <section id="vistaPatch" class="hidden">
     <div id="contenidoPatch"></div>
   </section>
+
+    <div id="modalGuia" class="hidden" style="position:fixed;inset:0;background:rgba(10,5,2,0.88);backdrop-filter:blur(6px);z-index:50;overflow-y:auto;padding:16px;">
+    <div id="contenidoGuia" style="max-width:760px;margin:10px auto;background:#1c0f08;border:2px solid #f59e0b;border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,0.8);"></div>
+  </div>
 
   <script src="app.js"></script>
   <script>

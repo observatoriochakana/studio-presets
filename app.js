@@ -885,4 +885,83 @@ function quitarAmpli(id) {
   renderizarAmplis();
 }
 
+function abrirGuia() {
+  const modal = document.getElementById("modalGuia");
+  modal.classList.remove("hidden");
+
+  const tieneComp = maquinas.some(m => m.tipo === "Compresor");
+  const tieneFx = maquinas.some(m => m.tipo === "Multiefectos");
+  const tieneEq = maquinas.some(m => m.tipo === "Ecualizador");
+  const tieneAmplis = Boolean(document.getElementById("tabAmplis"));
+  const mesaActual = maquinas.find(m => m.id === equipoMesaId)?.nombre || "Consola / Interfaz";
+
+  document.getElementById("contenidoGuia").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #78350f;padding-bottom:10px;margin-bottom:14px;">
+      <h2 style="color:#fbbf24;font-size:1.15rem;margin:0;">📖 Guía Rápida para Novatos — StudioRack Pro</h2>
+      <button onclick="document.getElementById('modalGuia').classList.add('hidden')" class="btn-sec" style="color:#f87171;">✖ Cerrar</button>
+    </div>
+
+    <div style="background:#120904;border:1px solid #5c280b;border-radius:8px;padding:10px;margin-bottom:14px;">
+      <div style="font-size:0.78rem;color:#22d3ee;font-weight:bold;margin-bottom:6px;text-align:center;">
+        🔌 RUTA DE SEÑAL ACTIVA (MODO ${entornoActual.toUpperCase()})
+      </div>
+      <svg viewBox="0 0 680 155" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <rect x="6" y="45" width="115" height="60" rx="8" fill="#27150a" stroke="#22d3ee" stroke-width="2"/>
+        <text x="63" y="70" fill="#fef3c7" font-size="11" font-weight="bold" text-anchor="middle">1. FUENTE</text>
+        <text x="63" y="88" fill="#34d399" font-size="9.5" text-anchor="middle">Mic / Línea DI</text>
+
+        <line x1="121" y1="75" x2="155" y2="75" stroke="#fbbf24" stroke-width="2.5"/>
+        <polygon points="155,70 164,75 155,80" fill="#fbbf24"/>
+
+        <rect x="166" y="38" width="145" height="74" rx="8" fill="#3d2212" stroke="#f59e0b" stroke-width="2.5"/>
+        <text x="238" y="62" fill="#fbbf24" font-size="11" font-weight="bold" text-anchor="middle">2. MESA / INTERFAZ</text>
+        <text x="238" y="78" fill="#fef3c7" font-size="9" text-anchor="middle">${mesaActual.slice(0, 22)}</text>
+        <text x="238" y="94" fill="#22d3ee" font-size="9" text-anchor="middle">Gain • HPF • PAN</text>
+
+        ${tieneComp ? `
+          <line x1="238" y1="38" x2="238" y2="24" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="3,2"/>
+          <rect x="178" y="2" width="120" height="22" rx="5" fill="#1c0f07" stroke="#f59e0b"/>
+          <text x="238" y="16" fill="#fcd34d" font-size="9" text-anchor="middle">🎚️ Insert Compresor</text>
+        ` : ''}
+
+        ${tieneFx ? `
+          <line x1="238" y1="112" x2="238" y2="128" stroke="#22d3ee" stroke-width="1.8" stroke-dasharray="3,2"/>
+          <rect x="178" y="128" width="120" height="22" rx="5" fill="#1c0f07" stroke="#22d3ee"/>
+          <text x="238" y="142" fill="#22d3ee" font-size="9" text-anchor="middle">✨ AUX Multiefectos</text>
+        ` : ''}
+
+        <line x1="311" y1="75" x2="345" y2="75" stroke="#fbbf24" stroke-width="2.5"/>
+        <polygon points="345,70 354,75 345,80" fill="#fbbf24"/>
+
+        <rect x="356" y="45" width="135" height="60" rx="8" fill="#27150a" stroke="#10b981" stroke-width="2"/>
+        <text x="423" y="70" fill="#fef3c7" font-size="11" font-weight="bold" text-anchor="middle">3. ${tieneEq ? 'EQ MASTER' : 'PROCESO'}</text>
+        <text x="423" y="88" fill="#34d399" font-size="9.5" text-anchor="middle">${tieneEq ? '31 Bandas L/R' : 'Salida Principal'}</text>
+
+        <line x1="491" y1="75" x2="525" y2="75" stroke="#fbbf24" stroke-width="2.5"/>
+        <polygon points="525,70 534,75 525,80" fill="#fbbf24"/>
+
+        <rect x="536" y="45" width="138" height="60" rx="8" fill="#27150a" stroke="#f59e0b" stroke-width="2"/>
+        <text x="605" y="70" fill="#fef3c7" font-size="11" font-weight="bold" text-anchor="middle">4. SALIDA</text>
+        <text x="605" y="88" fill="#fcd34d" font-size="9.5" text-anchor="middle">${entornoActual === 'Estudio' ? 'Monitores Estudio' : 'Cajas PA / Mon Piso'}</text>
+      </svg>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:0.84rem;color:#e7e5e4;line-height:1.45;">
+      <div style="background:#140a05;padding:10px;border-radius:8px;border-left:3px solid #f59e0b;">
+        <b style="color:#fbbf24;">Paso 1 — Elige tu Entorno (Arriba):</b> Toca <b>🎙️ MODO ESTUDIO</b> o <b>🎤 MODO CONCIERTO</b>. La app filtrará automáticamente los micrófonos ideales y el sistema de parlantes correcto para ese lugar.
+      </div>
+      <div style="background:#140a05;padding:10px;border-radius:8px;border-left:3px solid #22d3ee;">
+        <b style="color:#22d3ee;">Paso 2 — Configura tus Pistas en "🎛️ Racks":</b> Selecciona tu consola o interfaz (tienes <b>${maquinas.length} equipos</b> cargados) y pulsa <b>+ Pista</b>. Elige canal, si es <b>Principal, Secundario o Coro</b>, y el micrófono. La app te dirá exactamente qué cable usar, dónde poner la perilla <b>GAIN</b> y abrirá el <b>Paneo (L/R)</b> si repites instrumentos.
+      </div>
+      <div style="background:#140a05;padding:10px;border-radius:8px;border-left:3px solid #10b981;">
+        <b style="color:#34d399;">Paso 3 — Revisa "🎙️ Micros" y "${tieneAmplis ? '🔊 Amplis/PA' : '📋 Patch'}":</b> En <b>Micros</b> verás qué interruptores activar (<b>+48V</b>, <b>Pad -10dB</b>, <b>Low-Cut</b>) según el instrumento elegido arriba. ${tieneAmplis ? 'En <b>Amplis/PA</b> tienes los ajustes de cajas activas, pasivas o monitores de estudio.' : ''}
+      </div>
+      <div style="background:#140a05;padding:10px;border-radius:8px;border-left:3px solid #fcd34d;">
+        <b style="color:#fcd34d;">Paso 4 — Botones Superiores de Control:</b><br>
+        • <b>💾 / 📂:</b> Guarda o carga un respaldo de toda tu configuración entre PC y teléfono.<br>
+        • <b>🔄:</b> Fuerza la descarga de nuevas mejoras cuando actualices la app en internet.
+      </div>
+    </div>`;
+}
+
 iniciarFiltros();
