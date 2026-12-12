@@ -43,9 +43,17 @@ function abrirModalPro(funcionBloqueada = "") {
       </ul>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
       <a href="${LINK_PAGO_PRO}" target="_blank" class="btn-add" style="text-align:center;text-decoration:none;padding:10px 8px;">💳 Adquirir PRO</a>
       <a href="${LINK_DONACION}" target="_blank" class="btn-sec" style="text-align:center;text-decoration:none;padding:10px 8px;border-color:#22d3ee;color:#22d3ee;">☕ Hacer Donación</a>
+    </div>
+
+    <div style="background:#120904;border:1px solid #5c280b;border-radius:8px;padding:10px;margin-bottom:10px;">
+      <div style="font-size:0.78rem;color:#22d3ee;margin-bottom:6px;">📩 Solicito mi código, mi correo es:</div>
+      <div style="display:flex;gap:6px;">
+        <input type="email" id="inputCorreoSolicitud" placeholder="tu-correo@ejemplo.com" style="padding:7px;font-size:0.85rem;background:#1e1008;color:#fef3c7;border:1px solid #92400e;border-radius:6px;flex:1;">
+        <button onclick="solicitarCodigoPro()" class="btn-sec" style="border-color:#22d3ee;color:#22d3ee;font-weight:bold;">Enviar</button>
+      </div>
     </div>
 
     <div style="background:#120904;border:1px solid #5c280b;border-radius:8px;padding:10px;">
@@ -55,6 +63,16 @@ function abrirModalPro(funcionBloqueada = "") {
         <button onclick="activarCodigoPro()" class="btn-add">Activar</button>
       </div>
     </div>`;
+}
+
+function solicitarCodigoPro() {
+  const correo = document.getElementById("inputCorreoSolicitud").value.trim();
+  if (!correo || !correo.includes("@")) {
+    return alert("⚠️ Por favor ingresa un correo electrónico válido.");
+  }
+  const asunto = encodeURIComponent("Solicitud Código StudioRack Pro");
+  const cuerpo = encodeURIComponent(`Enviar código de activación para StudioRack Pro\n\nMi correo es: ${correo}`);
+  window.location.href = `mailto:edicioneschakana@https://gmail.com{asunto}&body=${cuerpo}`;
 }
 
 function activarCodigoPro() {
