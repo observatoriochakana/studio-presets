@@ -225,6 +225,25 @@ function crearGrafico(tipo, ctx) {
     </details>`;
 }
 
+function abrirModalFeedback() {
+  const modal = document.getElementById("modalFeedback");
+  const area = document.getElementById("textoFeedback");
+  modal.classList.remove("hidden");
+  if (!area.value.trim()) area.value = "Problema o sugestión: ";
+  area.focus();
+}
+
+function enviarFeedback() {
+  const texto = document.getElementById("textoFeedback").value.trim();
+  if (!texto || texto === "Problema o sugestión:") {
+    return alert("⚠️ Por favor escribe tu problema o sugestión antes de enviar.");
+  }
+  const asunto = encodeURIComponent("Feedback StudioRack Pro");
+  const cuerpo = encodeURIComponent(texto);
+  document.getElementById("modalFeedback").classList.add("hidden");
+  window.location.href = `mailto:edicioneschalkana@https://gmail.com{asunto}&body=${cuerpo}`;
+}
+
 function iniciarFiltros() {
   document.getElementById("filtroCat").innerHTML = CATEGORIAS.map(c => `<option value="${c}">${c}</option>`).join("");
   document.getElementById("filtroRol").innerHTML = ROLES.map(r => `<option value="${r}">${r}</option>`).join("");
