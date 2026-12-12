@@ -1,6 +1,82 @@
+let esPro = localStorage.getItem("studioRackPro") === "true";
+
+// 👇 Reemplaza estos 2 enlaces por los mismos links de pago/donación que usas en Kimün App
+const LINK_PAGO_PRO = "https://link.mercadopago.cl/edicioneschakana2026";
+const LINK_DONACION = "https://link.mercadopago.cl/edicioneschakana2026";
+const CLAVE_ACTIVACION_PRO = "tierra12345";
+
+function actualizarBadgePro() {
+  const btn = document.getElementById("btnProHeader");
+  if (!btn) return;
+  if (esPro) {
+    btn.innerHTML = "✅ PRO Activo";
+    btn.style.color = "#34d399";
+    btn.style.borderColor = "#10b981";
+  }
+}
+
+function verificarPro(funcionNombre) {
+  if (esPro) return true;
+  abrirModalPro(funcionNombre);
+  return false;
+}
+
+function abrirModalPro(funcionBloqueada = "") {
+  const modal = document.getElementById("modalPro");
+  modal.classList.remove("hidden");
+  document.getElementById("contenidoPro").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #78350f;padding-bottom:10px;margin-bottom:12px;">
+      <h2 style="color:#fbbf24;font-size:1.1rem;margin:0;">👑 StudioRack Pro & Donaciones</h2>
+      <button onclick="document.getElementById('modalPro').classList.add('hidden')" class="btn-sec" style="color:#f87171;">✖</button>
+    </div>
+
+    ${funcionBloqueada ? `<div style="background:#451a03;border:1px solid #f59e0b;color:#fde68a;padding:8px;border-radius:6px;font-size:0.8rem;margin-bottom:12px;">🔒 <b>"${funcionBloqueada}"</b> es una función exclusiva de la versión PRO.</div>` : ''}
+
+    <div style="font-size:0.84rem;color:#e7e5e4;line-height:1.45;margin-bottom:14px;">
+      <b style="color:#22d3ee;">La versión gratuita incluye:</b> Modo Estudio, Racks base, Categorías y Subcategorías.<br><br>
+      <b style="color:#fbbf24;">Desbloquea TODO con StudioRack PRO:</b>
+      <ul style="margin:6px 0 0 18px;padding:0;color:#d6d3d1;">
+        <li>🎤 <b>Modo Concierto</b> completo</li>
+        <li>🎙️ <b>Microfonía</b> inteligente y <b>🔊 Amplis / PA</b></li>
+        <li>📋 <b>Patch List</b> multipista, Roles (Secundario/Coro) y Gain Staging</li>
+        <li>💾 Edición de presets, agregar equipos y respaldos</li>
+      </ul>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+      <a href="${LINK_PAGO_PRO}" target="_blank" class="btn-add" style="text-align:center;text-decoration:none;padding:10px 8px;">💳 Adquirir PRO</a>
+      <a href="${LINK_DONACION}" target="_blank" class="btn-sec" style="text-align:center;text-decoration:none;padding:10px 8px;border-color:#22d3ee;color:#22d3ee;">☕ Hacer Donación</a>
+    </div>
+
+    <div style="background:#120904;border:1px solid #5c280b;border-radius:8px;padding:10px;">
+      <div style="font-size:0.78rem;color:#fcd34d;margin-bottom:6px;">🔑 ¿Ya tienes tu código de activación?</div>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="inputClavePro" placeholder="Ingresa tu código..." style="padding:7px;font-size:0.85rem;">
+        <button onclick="activarCodigoPro()" class="btn-add">Activar</button>
+      </div>
+    </div>`;
+}
+
+function activarCodigoPro() {
+  const val = document.getElementById("inputClavePro").value.trim().toUpperCase();
+  if (val === CLAVE_ACTIVACION_PRO) {
+    esPro = true;
+    localStorage.setItem("studioRackPro", "true");
+    document.getElementById("modalPro").classList.add("hidden");
+    actualizarBadgePro();
+    renderizar();
+    alert("🎉 ¡StudioRack PRO desbloqueado! Todas las funciones están activas.");
+  } else {
+    alert("❌ Código incorrecto. Verifica tu comprobante de pago.");
+  }
+}
+
+
 let entornoActual = localStorage.getItem("miEntorno") || "Estudio";
 
 function cambiarEntorno(modo) {
+  if (modo === "Concierto" && !verificarPro("Modo Concierto")) return;
+
   entornoActual = modo;
   localStorage.setItem("miEntorno", modo);
   document.getElementById("btnEstudio").classList.toggle("active", modo === "Estudio");
@@ -357,6 +433,8 @@ function renderizar() {
 }
 
 function abrirFormPista(idx) {
+    if (!verificarPro("Edición y Gestión PRO")) return;
+
   editandoPistaIdx = idx;
   const mesa = maquinas.find(m => m.id === equipoMesaId) || { nombre: "ZED-24" };
   const maxCh = obtenerCanalesEquipo(mesa);
@@ -471,6 +549,8 @@ function quitarPistaMesa(idx) {
 }
 
 function editarPreset(id, cat, ctx) {
+    if (!verificarPro("Edición y Gestión PRO")) return;
+
   const clave = `${id}_${cat}_${ctx}`;
   const nuevo = prompt(`Preset para ${cat} - ${ctx}:\n(Vacío = automático)`, presetsGuardados[clave] || "");
   if (nuevo === null) return;
@@ -481,6 +561,8 @@ function editarPreset(id, cat, ctx) {
 }
 
 function agregarMaquina() {
+    if (!verificarPro("Edición y Gestión PRO")) return;
+
   const nombre = prompt("Nombre y modelo de la máquina (ej. dbx 266xs, Lexicon MX400, Behringer UMC1820):");
   if (!nombre || !nombre.trim()) return;
   const n = nombre.toLowerCase();
@@ -499,6 +581,8 @@ function agregarMaquina() {
 }
 
 function quitarMaquina(id) {
+    if (!verificarPro("Edición y Gestión PRO")) return;
+
   maquinas = maquinas.filter(m => m.id !== id);
   renderizar();
 }
@@ -603,6 +687,8 @@ function obtenerAjusteMic(m, ctx) {
 }
 
 function cambiarVista(vista) {
+  if (vista !== "racks" && !verificarPro("Pestaña " + vista.toUpperCase())) return;
+
   ["Racks", "Micros", "Amplis", "Patch"].forEach(v => {
     document.getElementById("vista" + v).classList.toggle("hidden", v.toLowerCase() !== vista);
     document.getElementById("tab" + v).classList.toggle("active", v.toLowerCase() === vista);
@@ -795,6 +881,8 @@ function copiarPatchWhatsApp() {
 }
 
 function exportarRespaldo() {
+    if (!verificarPro("Edición y Gestión PRO")) return;
+
   const datos = JSON.stringify({ maquinas, presetsGuardados, micros, totalPistas, pistasData, escenasVisuales }, null, 2);
   const blob = new Blob([datos], { type: "application/json" });
   const a = document.createElement("a");
